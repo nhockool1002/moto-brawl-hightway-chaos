@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 38 678 232">
+<defs>
+<linearGradient id="n" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF0055"/><stop offset="33%" stop-color="#FF9900"/><stop offset="66%" stop-color="#00FF88"/><stop offset="100%" stop-color="#00CCFF"/></linearGradient>
+<linearGradient id="g" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFE047"/><stop offset="50%" stop-color="#F5B800"/><stop offset="100%" stop-color="#C98A00"/></linearGradient>
+<linearGradient id="d" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#26282C"/><stop offset="100%" stop-color="#141518"/></linearGradient>
+</defs>
+<polygon points="60,110 260,95 240,115 40,125" fill="url(#n)" opacity="0.9"/>
+<polygon points="30,145 230,135 215,155 20,160" fill="url(#n)" opacity="0.7"/>
+<polygon points="80,180 250,170 235,188 65,192" fill="#FF3B30" opacity="0.85"/>
+<polygon points="150,55 680,55 650,235 120,235" fill="url(#d)" stroke="#F5B800" stroke-width="6"/>
+<polygon points="160,65 668,65 640,225 132,225" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.2"/>
+<circle cx="155" cy="145" r="52" fill="#18191C" stroke="#E63946" stroke-width="8"/>
+<circle cx="155" cy="145" r="32" fill="none" stroke="#F5B800" stroke-width="4" stroke-dasharray="12 6"/>
+<circle cx="155" cy="145" r="12" fill="#FFFFFF"/>
+<path d="M 110,95 Q 155,45 215,85" fill="none" stroke="#D1D5DB" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 8"/>
+<text x="225" y="138" font-family="'Arial Black','Impact','Barlow Condensed',sans-serif" font-weight="900" font-style="italic" font-size="76" fill="#FFFFFF" letter-spacing="2" textLength="300" lengthAdjust="spacingAndGlyphs">MOTO</text>
+<text x="215" y="208" font-family="'Arial Black','Impact','Barlow Condensed',sans-serif" font-weight="900" font-style="italic" font-size="78" fill="url(#g)" letter-spacing="1" textLength="330" lengthAdjust="spacingAndGlyphs">BRAWL</text>
+<polygon points="545,82 652,82 638,152 531,152" fill="#E63946" stroke="#FFFFFF" stroke-width="3"/>
+<text x="552" y="134" font-family="'Arial Black','Impact',sans-serif" font-weight="900" font-style="italic" font-size="48" fill="#FFFFFF" textLength="80" lengthAdjust="spacingAndGlyphs">3D</text>
+<polygon points="210,222 610,222 598,262 198,262" fill="#111215" stroke="#34C759" stroke-width="3"/>
+<text x="235" y="249" font-family="'Trebuchet MS','Barlow Condensed',sans-serif" font-weight="800" font-size="24" fill="#34C759" textLength="340" lengthAdjust="spacingAndGlyphs">HIGHWAY CHAOS</text>
+</svg>
