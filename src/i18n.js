@@ -92,6 +92,7 @@ const D = [
   ["Trình duyệt không cho lưu dữ liệu.", "The browser will not allow saving data.", "ブラウザがデータ保存を許可していません。", "ບຣາວເຊີບໍ່ອະນຸຍາດໃຫ້ບັນທຶກຂໍ້ມູນ."],
   ["Đang đăng nhập:", "Signed in as:", "ログイン中：", "ເຂົ້າສູ່ລະບົບເປັນ:"],
   ["Không cần tài khoản vẫn chơi được: đóng cửa sổ này để chơi với tư cách khách.", "You can play without an account: close this window to play as a guest.", "アカウントなしでも遊べます：このウィンドウを閉じるとゲストとしてプレイできます。", "ຫຼິ້ນໄດ້ໂດຍບໍ່ຕ້ອງມີບັນຊີ: ປິດໜ້າຕ່າງນີ້ເພື່ອຫຼິ້ນເປັນແຂກ."],
+  ["CHEAT · BẢN THỬ", "CHEATS · TEST BUILD", "チート・テスト版", "CHEAT · ສະບັບທົດລອງ"], ["Chỉ dùng khi thử nghiệm, sẽ gỡ khi phát hành.", "For testing only; removed at release.", "テスト専用。リリース時に削除します。", "ສຳລັບທົດສອບເທົ່ານັ້ນ, ຈະລຶບອອກຕອນປ່ອຍ."],
   ['Tay ga', 'Scooter', 'スクーター', 'ສະກູດເຕີ'], ['ĐÃ CÓ', 'OWNED', '所持', 'ມີແລ້ວ'], ['MUA', 'BUY', '購入', 'ຊື້'], ['TỐI ĐA', 'MAX', '最大', 'ສູງສຸດ'], ['Cấp', 'Lv', 'Lv', 'ລະດັບ'],
   ['Tốc độ', 'Speed', 'スピード', 'ຄວາມໄວ'], ['Độ bền', 'Durability', '耐久', 'ຄວາມທົນ'], ['Bẻ lái', 'Handling', 'ハンドリング', 'ການບັງຄັບ'], ['Đường xấu', 'Rough road', '悪路', 'ທາງຂຸຂະ'],
   // ---- modes, options ----

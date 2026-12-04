@@ -2465,8 +2465,9 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
+setInterval(() => { const b = $('btnCheat'); if (b) b.hidden = !(state === 'menu' || state === 'paused') || !$('ovShop').hidden || !$('ovRec').hidden; }, 300); // the test button shows on the menu and the pause screen only
 setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v58 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v59 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });
@@ -2574,6 +2575,14 @@ if (DEBUG) {
     MAALLMAP: () => { save.unlockAll = true; persist(); renderMenu(); fx('ĐÃ MỞ TẤT CẢ MAP'); return 'Đã mở khoá toàn bộ map (kể cả map trùm).'; },
     MAONEHIT: () => { cheat.onehit = !cheat.onehit; fx('ONE HIT ' + (cheat.onehit ? 'BẬT' : 'TẮT')); return 'One hit: ' + (cheat.onehit ? 'BẬT — đấm/đá trúng là đối thủ văng xa' : 'TẮT'); },
   };
+  // phone test panel: the same codes as buttons (test builds only)
+  { const NAMES = { MATANGHINH: 'Tàng hình', MACONGCOIN: '+9999 xu', MADUNGYEN: 'Xe đứng yên', MATHOITIET: 'Đổi thời tiết', MAHOIPHUC: 'Hồi phục xe', MAMOKHOA: 'Khoá / mở map', MAGIVEEX: 'Nhận EX 150', MAALLMAP: 'Mở tất cả map', MAONEHIT: 'One hit' }, M1 = $('cheatM'), L = $('cheatList'); let paused1 = false;
+    const isOn = (c) => (c === 'MATANGHINH' ? cheat.ghost : c === 'MADUNGYEN' ? cheat.freeze : c === 'MAONEHIT' ? cheat.onehit : c === 'MAMOKHOA' ? !!save.unlockAll : false);
+    const draw1 = () => { L.innerHTML = Object.keys(CODES).map((c) => `<button type="button" data-c="${c}" class="${isOn(c) ? 'on' : ''}">${NAMES[c] || c}</button>`).join(''); };
+    $('btnCheat').addEventListener('click', () => { M1.hidden = false; $('cheatOut').textContent = ''; draw1(); if (state === 'play') { togglePause(); paused1 = true; } clearKeys(); });
+    L.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; let r = ''; try { r = CODES[b.dataset.c]() || ''; } catch (e) { r = 'Lỗi: ' + (e && e.message); } $('cheatOut').textContent = r; draw1(); });
+    const shut = () => { M1.hidden = true; if (paused1 && state === 'paused') togglePause(); paused1 = false; pend.splice(0).forEach(([m2, c2], i) => setTimeout(() => { banner(m2, c2, 1.5); if (i === 0) { flash(); audio.coin(); } }, 150 + i * 1300)); };
+    $('cheatMX').addEventListener('click', shut); M1.addEventListener('click', (ev) => { if (ev.target === M1) shut(); }); }
   const open = () => { if (!el.hidden) return; el.hidden = false; if (state === 'play') { togglePause(); paused = true; } clearKeys(); if (!logEl.children.length) say('MOTO BRAWL TEST CONSOLE — mã: ' + Object.keys(CODES).join(', ') + ' · gõ EXIT để đóng'); setTimeout(() => inp.focus(), 50); };
   const close = () => { el.hidden = true; inp.blur(); if (paused && state === 'paused') togglePause(); paused = false; pend.splice(0).forEach(([m2, c2], i) => setTimeout(() => { banner(m2, c2, 1.5); if (i === 0) { flash(); audio.coin(); } }, 150 + i * 1300)); };
   window.__cheatOpen = () => !el.hidden;
