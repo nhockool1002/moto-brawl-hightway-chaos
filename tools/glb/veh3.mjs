@@ -1,0 +1,19 @@
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { prune, dedup, weld, simplify, textureCompress, quantize, flatten, join, palette } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+await MeshoptSimplifier.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const doc = await io.read(process.argv[2]); const target = +process.argv[4], TS = +process.env.TS || 512;
+for (const m of doc.getRoot().listMaterials()) { m.setNormalTexture(null); m.setOcclusionTexture(null); if (m.getMetallicRoughnessTexture()) { m.setMetallicRoughnessTexture(null); m.setRoughnessFactor(0.5); m.setMetallicFactor(0.15); } }
+const count = () => { let t = 0; for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) t += (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) / 3; return t; };
+const n0 = count();
+await doc.transform(prune(), dedup(), flatten());
+try { await doc.transform(palette({ min: 4 })); } catch (e) { console.log('palette skipped', e.message); }
+await doc.transform(dedup(), join(), prune());
+for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) { p.setAttribute('NORMAL', null); p.setAttribute('TANGENT', null); }
+if (n0 > target * 1.2) await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: target / n0, error: +process.argv[5] || 0.01, lockBorder: false }), prune());
+await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [TS, TS], quality: 80 }));
+const r = doc.getRoot(); console.log(process.argv[2], n0, '->', count(), 'meshes', r.listMeshes().length, 'prims', r.listMeshes().reduce((a, m) => a + m.listPrimitives().length, 0), 'mats', r.listMaterials().length, 'tex', r.listTextures().length);
+await io.write(process.argv[3], doc);

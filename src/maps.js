@@ -97,6 +97,9 @@ export const BIKES = [
   { id: 'm_moto', name: 'Mô tô cổ điển', desc: 'Đầm và bền, chạy đường dài thoải mái', price: 2400, v: -0.8, hp: 25, steer: 0.98, rough: 0.04 },
   { id: 'm_sport1', name: 'Sport Tia Chớp', desc: 'Sport cỡ trung: nhanh hơn Sport GP, vào cua ngọt', price: 3200, v: 0.8, hp: 0, steer: 1.04, rough: 0 },
   { id: 'm_sport2', name: 'Siêu Sport Hắc Long', desc: 'Nhanh nhất cửa hàng trên đường nhựa khô', price: 4500, v: 1.5, hp: 5, steer: 1, rough: 0 },
+  { id: 'm_r15', name: 'Sport R150', desc: 'Sport nhỏ gọn: lanh trong phố, chỉ dùng màu gốc', price: 3800, v: 0.4, hp: 0, steer: 1.08, rough: 0, noPaint: true },
+  { id: 'm_r6', name: 'Sport R600', desc: 'Siêu sport 600 phân khối: rất nhanh, chỉ dùng màu gốc', price: 6000, v: 2.5, hp: 5, steer: 1.02, rough: 0, noPaint: true },
+  { id: 'm_ex', name: 'Côn tay EX 150', desc: 'Huyền thoại đường phố: 310 km/h khi chưa độ, chỉ dùng màu gốc', price: 99999999, v: 310 / 3.6 - 58, hp: 10, steer: 1.1, rough: 0.02, noPaint: true },
 ];
 // Invented rider names for the field, and the bosses that close each career tier.
 export const RIDERS = ['Tư Lì', 'Bảy Bụi', 'Hùng Sẹo', 'Mai Tốc Độ', 'Tèo Xích', 'Long Gió', 'Út Nitro', 'Sáu Phanh', 'Kha Lốp', 'Vy Bão', 'Đạt Côn', 'Nam Khói', 'Phúc Cua', 'Lâm Sắt', 'Thảo Ga', 'Bình Bốc', 'Quân Lì', 'Hạnh Xoáy', 'Tín Đề', 'Khoa Rồ', 'My Lướt', 'Dũng Búa', 'Trí Né', 'Nhân Cháy', 'Yến Chớp', 'Hòa Đinh', 'Lộc Trớn', 'Ngân Sấm', 'Thịnh Ốc'];
