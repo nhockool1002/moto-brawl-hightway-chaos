@@ -216,6 +216,14 @@ body.nitro #nitroFx{opacity:1;transition:opacity .08s;animation:nfx .12s steps(2
 .ib{font-family:var(--f);font-weight:800;font-size:13px;letter-spacing:.05em;padding:6px 9px;border-radius:3px;border:1px solid #8f8c84;background:#3d4047;color:#fff;cursor:pointer;white-space:nowrap} .ib.sell{border-color:#E63946;color:#ffb3b8} span.ib{cursor:default;opacity:.75} span.ib.on{border-color:var(--green);color:#9be7b0;opacity:1} .irow .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:1px solid #fff}
 #shopTabs button{font-size:15px;padding:10px 3px}
 .ib .coin,#pvBuy .coin{display:inline-block;width:13px;height:13px;border-width:1px;vertical-align:-2px;margin:0 4px 0 2px} #pvBuy .coin{width:16px;height:16px;vertical-align:-3px}
+.accRow{display:flex;align-items:center;gap:10px} #btnAcc{pointer-events:auto;font-family:var(--f);font-weight:800;font-size:14px;letter-spacing:.08em;color:#fff;background:rgba(24,25,28,.75);border:2px solid #c9c6bd;border-radius:4px;padding:6px 12px;cursor:pointer;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #btnAcc.in{border-color:var(--green);color:#9be7b0}
+#authM{position:fixed;inset:0;z-index:45;background:rgba(10,10,12,.8);display:flex;align-items:center;justify-content:center;padding:14px} #authM[hidden]{display:none}
+#authM .bx{width:min(400px,100%);max-height:100%;overflow:auto;background:#2C2E33;border:2px solid #55524c;border-radius:6px;padding:14px;font-family:var(--f);color:#fff;display:flex;flex-direction:column;gap:10px}
+#authM .hd{display:flex;justify-content:space-between;align-items:center} #authM h3{margin:0;font-size:24px;letter-spacing:.06em} #authX{background:none;border:0;color:#B0B5BD;font-size:22px;cursor:pointer;padding:4px 8px}
+#authTabs{display:flex;gap:6px} #authTabs button{flex:1;font-family:var(--f);font-weight:800;font-size:16px;letter-spacing:.06em;padding:9px 6px;color:#B0B5BD;background:#1c1d21;border:0;border-bottom:4px solid #55524c;border-radius:3px 3px 0 0;cursor:pointer} #authTabs button.on{color:#fff;border-bottom-color:#F5B700}
+#authF{display:flex;flex-direction:column;gap:9px;margin-top:10px} #authF label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;letter-spacing:.05em;color:#B0B5BD} #authF label[hidden]{display:none}
+#authF input{font:600 17px system-ui,sans-serif;color:#fff;background:#1c1d21;border:2px solid #55524c;border-radius:4px;padding:9px 10px;outline:none} #authF input:focus{border-color:#F5B700}
+#authMsg{margin:0;min-height:18px;font-size:14px;font-weight:700;color:#ff9a8f} #authMsg.ok{color:#9be7b0} #authM .pri{font-family:var(--f);font-weight:800;font-size:18px;letter-spacing:.06em;padding:11px 8px;border:0;border-radius:4px;cursor:pointer;background:var(--green);color:#10140f} #authM .hint{margin:0;font-size:12px;color:#8f949c} #authOut{display:flex;flex-direction:column;gap:10px} #authOut[hidden],#authIn[hidden]{display:none} #authOut p{margin:0}
 .pv{align-self:flex-start;margin-top:4px;font-size:12px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border:1px solid #8f8c84;border-radius:3px;color:#F2F0EA} .pv:hover{background:#F2F0EA;color:#1a1a1d}
 #bikePrev{position:fixed;inset:0;z-index:40;background:#141518;display:flex;align-items:center;justify-content:center;padding:14px} #bikePrev[hidden]{display:none}
 #bikePrev .bx{width:min(640px,100%);max-height:100%;overflow:auto;background:#2C2E33;border:2px solid #55524c;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;font-family:var(--f);color:#fff}
@@ -310,7 +318,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
 <div class="ov" id="ovMenu">
   <div class="logo sm"><h1 class="blogo" role="img" aria-label="MOTO BRAWL 3D"></h1><p>ĐUA GẮT · ĐÁNH RÁT · PHƯỢT TỚI BẾN</p></div>
   <div class="garage">
-    <div class="grow"><span class="lbl">CHỌN ĐƯỜNG ĐUA</span><span class="coins"><span class="coin"></span><b class="num" id="mCoins">0</b></span></div>
+    <div class="grow"><span class="lbl">CHỌN ĐƯỜNG ĐUA</span><span class="accRow"><button id="btnAcc" type="button">ĐĂNG NHẬP</button><span class="coins"><span class="coin"></span><b class="num" id="mCoins">0</b></span></span></div>
     <div class="mapsw"><button class="nav" id="mapPrev" aria-label="Map trước">‹</button><div class="maps" id="maps"></div><button class="nav" id="mapNext" aria-label="Map sau">›</button></div>
     <div class="grow racers"><span class="lbl">SỐ XE ĐUA</span><button class="sq" id="rMinus" aria-label="Bớt xe">−</button><input type="range" id="racers" min="4" max="30" step="1" value="10" aria-label="Số xe đua"><button class="sq" id="rPlus" aria-label="Thêm xe">+</button><b class="num" id="racersVal">10</b></div>
     <div class="grow racers laps"><span class="lbl">SỐ VÒNG</span><button class="sq" id="lapMinus" aria-label="Bớt vòng">−</button><b id="lapSet" class="lapn"></b><button class="sq" id="lapPlus" aria-label="Thêm vòng">+</button></div>
@@ -374,6 +382,23 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
 <div id="dbg" hidden></div>
 <script>(function(){var f=document.getElementById('ldFill'),t=document.getElementById('ldPct'),v=4;window.__ld=setInterval(function(){v+=(30-v)*0.06;f.style.width=v+'%';t.textContent=Math.round(v)+'%';},200);})();</script>
 <div id="bikePrev" hidden><div class="bx"><div class="vw"><canvas id="pvCv"></canvas><div id="pvLoad">ĐANG TẢI MÔ HÌNH…</div></div><h3 id="pvName"></h3><p id="pvDesc"></p><p class="hint">Kéo để xoay xe</p><div class="rw"><button id="pvClose">ĐÓNG</button><button id="pvBuy"></button></div></div></div>
-<script src="game.js?b=12041806"></script>
+<div id="authM" hidden><div class="bx" role="dialog" aria-modal="true" aria-labelledby="authT">
+  <div class="hd"><h3 id="authT">TÀI KHOẢN</h3><button id="authX" type="button" aria-label="Đóng">✕</button></div>
+  <div id="authIn">
+    <div id="authTabs"><button type="button" data-t="in">ĐĂNG NHẬP</button><button type="button" data-t="up">ĐĂNG KÝ</button></div>
+    <form id="authF" novalidate>
+      <label>Tên đăng nhập<input id="authU" type="text" autocomplete="username" maxlength="20" spellcheck="false"></label>
+      <label>Mật khẩu<input id="authP" type="password" autocomplete="current-password" maxlength="64"></label>
+      <label id="authP2Row" hidden>Nhập lại mật khẩu<input id="authP2" type="password" autocomplete="new-password" maxlength="64"></label>
+      <p id="authMsg" role="status"></p>
+      <button id="authGo" class="pri" type="submit">ĐĂNG NHẬP</button>
+      <p class="hint" id="authNote"></p>
+      <p class="hint">Không cần tài khoản vẫn chơi được: đóng cửa sổ này để chơi với tư cách khách.</p>
+      <p class="hint">Bản thử: tài khoản chỉ lưu trên trình duyệt này, chưa đồng bộ lên máy chủ.</p>
+    </form>
+  </div>
+  <div id="authOut" hidden><p>Đang đăng nhập: <b id="authWho"></b></p><button id="authOutBtn" class="pri" type="button">ĐĂNG XUẤT</button><p class="hint">Đăng xuất sẽ quay về tiến trình khách trên máy này.</p></div>
+</div></div>
+<script src="game.js?b=12041819"></script>
 </body>
 </html>

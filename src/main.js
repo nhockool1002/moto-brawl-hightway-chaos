@@ -254,7 +254,9 @@ const audio = {
 };
 
 /* ================= save (per-browser; falls back to memory) ================= */
-const SAVE_KEY = 'motobrawl.v2';
+// Accounts are local to this browser until a server exists: each has its own save, and a guest keeps the original one.
+const USER = (() => { try { return localStorage.getItem('motobrawl.user') || ''; } catch (e) { return ''; } })();
+const SAVE_KEY = USER ? 'motobrawl.v2:u:' + USER : 'motobrawl.v2';
 const save = { lang: 'vi', cupId: 'dong', cup: null, cups: {}, laps: {}, dash: 'gp', dashes: { gp: true }, perf: false, tutDone: false, route: 'dalat', tourBy: {}, badges: {}, gear: {}, items: {}, rec: {}, stats: { ko: 0, wheelie: 0, races: 0, wins: 0, escapes: 0, km: 0 }, grudge: {}, boss: {}, touch: { scale: 1, pos: {}, tilt: false }, unlockAll: false, mode: 'race', style: 'm_moped', bikes: { sport: true }, tod: 'auto', wx: 'auto', gfx: 'hd', coins: 0, owned: { fist: true }, equip: 'fist', armor: 0, engine: 0, tires: 0, nitro: 0, paints: { red: true }, paint: 'red', best: {}, racers: 10, map: MAPS[0].id };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
 save.suits = save.suits || {}; save.suit = save.suit || 'stock'; save.chars = save.chars || {}; save.char = CHARS.some((q) => q.id === save.char) ? save.char : 'marine'; save.items = save.items || {}; if (save.gear && save.gear.sayain) { save.items.sayain = Math.max(save.items.sayain | 0, 3); delete save.gear.sayain; } // Sayain used to be bought once: old owners get three charges
@@ -649,6 +651,7 @@ const key = { left: false, right: false, up: false, down: false, nitro: false, w
 let hitQueued = false, kickQueued = false, sayQ = false, warmT = 0;
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro', KeyC: 'wheelie', KeyQ: 'wheelie', KeyV: 'say', KeyF: 'say', KeyK: 'side' };
 window.addEventListener('keydown', (ev) => {
+  if (ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '')) return; // typing in a form field is not driving
   if (window.__cheatOpen && window.__cheatOpen()) return;
   if (KEYMAP[ev.code]) { key[KEYMAP[ev.code]] = true; ev.preventDefault(); }
   else if (ev.key === 'v' || ev.key === 'V' || ev.key === 'f' || ev.key === 'F') sayQ = true; // some input methods hide the physical key code
@@ -2328,6 +2331,25 @@ function pvBtn() { const it = pvItem(pv.id); if (!it) return; const q = it.q, b 
 function openPrev(id) { const it = pvItem(id); if (!it) return; $('pvName').textContent = it.q.name; $('pvDesc').textContent = it.q.desc || ''; $('bikePrev').hidden = false; pvStart(id, $('pvCv')); pvBtn(); }
 function closePrev() { $('bikePrev').hidden = true; pv.cv = null; pv.id = null; if (shopTab === 'inv') renderShop(); }
 { const b = $('btnCam'); if (b) b.addEventListener('click', () => { camTog = !camTog; b.classList.toggle('on', camTog); }); }
+/* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
+{ const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
+  const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
+  const M0 = $('authM'), msg = (t, ok) => { const e = $('authMsg'); e.textContent = t || ''; e.className = ok ? 'ok' : ''; }; let tab = 'in';
+  const show = () => { $('authIn').hidden = !!USER; $('authOut').hidden = !USER; $('authWho').textContent = USER; document.querySelectorAll('#authTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); $('authP2Row').hidden = tab !== 'up'; $('authGo').textContent = tab === 'up' ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP'; $('authNote').textContent = tab === 'up' ? 'Tài khoản mới nhận luôn tiến trình bạn đang chơi.' : 'Mỗi tài khoản có tiến trình riêng.'; msg(''); };
+  const setBtn = () => { const b = $('btnAcc'); b.textContent = USER ? '● ' + USER : 'ĐĂNG NHẬP'; b.classList.toggle('in', !!USER); };
+  const go = (name) => { persist(); try { if (name) localStorage.setItem('motobrawl.user', name); else localStorage.removeItem('motobrawl.user'); } catch (e) { msg('Trình duyệt không cho lưu dữ liệu.'); return; } msg(name ? 'Thành công. Đang tải lại…' : 'Đã đăng xuất. Đang tải lại…', true); setTimeout(() => { try { location.reload(); } catch (e) { msg('Hãy tải lại trang để hoàn tất.', true); } }, 500); };
+  $('btnAcc').addEventListener('click', () => { M0.hidden = false; show(); if (!USER) setTimeout(() => $('authU').focus(), 50); });
+  $('authX').addEventListener('click', () => { M0.hidden = true; }); M0.addEventListener('click', (ev) => { if (ev.target === M0) M0.hidden = true; });
+  $('authTabs').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; tab = b.dataset.t; show(); });
+  $('authOutBtn').addEventListener('click', () => go(''));
+  $('authF').addEventListener('submit', async (ev) => { ev.preventDefault(); const u = $('authU').value.trim(), pw = $('authP').value, a = accs(), key = u.toLowerCase();
+    if (!/^[\p{L}\p{N}_.-]{3,20}$/u.test(u)) { msg('Tên đăng nhập 3–20 ký tự: chữ, số, dấu _ . -'); return; }
+    if (pw.length < 6) { msg('Mật khẩu cần ít nhất 6 ký tự.'); return; }
+    if (tab === 'up') { if (pw !== $('authP2').value) { msg('Hai mật khẩu chưa khớp.'); return; } if (a[key]) { msg('Tên này đã có người dùng trên máy này.'); return; }
+      const salt = Math.random().toString(36).slice(2) + Date.now().toString(36); a[key] = { name: u, salt, h: await hash(salt + pw) }; if (!putAccs(a)) { msg('Trình duyệt không cho lưu dữ liệu.'); return; }
+      try { localStorage.setItem('motobrawl.v2:u:' + u, JSON.stringify(save)); } catch (e) { /* starts fresh */ } go(u); }
+    else { const r = a[key]; if (!r || r.h !== await hash(r.salt + pw)) { msg('Sai tên đăng nhập hoặc mật khẩu.'); return; } go(r.name); } });
+  setBtn(); }
 $('pvClose').addEventListener('click', closePrev); $('bikePrev').addEventListener('click', (ev) => { if (ev.target === $('bikePrev')) closePrev(); });
 $('pvBuy').addEventListener('click', () => { const it = pvItem(pv.id); if (!it) return; const q = it.q; if (!it.own) { if (save.coins < q.price) return; save.coins -= q.price; (it.ch ? save.chars : save.bikes)[q.id] = true; audio.coin(); } if (it.ch) save.char = q.id; else save.style = q.id; applyPaint(); persist(); renderShop(); pvBtn(); });
 /* Inventory: everything owned, in one place, to look at, put on, or sell back at half price */
@@ -2435,7 +2457,7 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v56 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone - asFail) + '/' + asAll + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v57 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone - asFail) + '/' + asAll + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });

@@ -1,6 +1,6 @@
 # MOTO BRAWL 3D — Tài liệu kỹ thuật
 
-Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v56**.
+Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v57**.
 
 ## 1. Tổng quan
 
@@ -134,6 +134,8 @@ Mọi nhân vật dùng chung bộ tên xương: `Hips, Spine02, neck, Head, Lef
 ## 7. Lưu trữ
 
 `localStorage`, khoá `SAVE_KEY`. Một số trường: `coins`, `style` (xe), `bikes`, `char`, `chars`, `owned`/`equip` (vũ khí), `gear`, `items` (vật phẩm đếm số lượng, gồm `sayain`), `paint`/`paints`, `suit`/`suits`, các cấp nâng cấp (`engine`, `cc`, `armor`, `tires`, `nitro`), `lang`.
+
+**Tài khoản (bản thử, chưa có máy chủ):** cửa sổ Đăng nhập / Đăng ký lưu danh sách tài khoản trong `motobrawl.accounts` (tên, muối, mã băm SHA-256 của muối + mật khẩu) và tài khoản hiện tại trong `motobrawl.user`. Mỗi tài khoản có khoá lưu riêng `motobrawl.v2:u:<tên>`; khách dùng `motobrawl.v2`. Đổi tài khoản thì trang tải lại. Khi có backend, chỉ cần thay phần lưu và kiểm tra tài khoản trong khối mã "Sign in / sign up" của `main.js`.
 
 Có các bước chuyển đổi dữ liệu cũ chạy một lần lúc nạp (ví dụ `mig41`, đổi Sayain mua-một-lần thành 3 lượt).
 
