@@ -165,7 +165,7 @@ export function buildWorld(scene, renderer, mobile, map) {
   let water = null;
   const hCliff = terrain('pass', -OUT, [0.6, 3, 9, 24, 52, 110], [0.02, 1.2, 9, 30, 58, 96], land('rock', 26));
   const hValley = terrain('pass', OUT, [1.2, 40, 320], [0.02, 0.02, 26], land('scrub', 30), 40);
-  terrain('rural', 1, [1.2, 320], [0.02, 0.02], land('paddy', 90), 40); terrain('rural', -1, [1.2, 320], [0.02, 0.02], land('paddy', 90), 40);
+  terrain('rural', 1, [1.2, 320], [0.02, 0.02], land(map.wild ? 'grass' : 'paddy', 90), 40); terrain('rural', -1, [1.2, 320], [0.02, 0.02], land(map.wild ? 'grass' : 'paddy', 90), 40);
   terrain('coast', -OUT, [1.2, 60, 320], [0.02, 0.02, 14], land('grass', 24), 40);
   terrain('coast', OUT, [1.2, 22], [0.05, 0.03], land('sand', 18));
   if (SEGS.some((g) => g[1] === 'coast')) {
@@ -529,7 +529,10 @@ export function buildWorld(scene, renderer, mobile, map) {
     if (bz === 'pass') { if (rnd() < 0.2) { rocks.mats.push(at(s, side * (EDGE + lat), y - 0.3, rnd() * 6, 1 + rnd() * 2.2, 0.8 + rnd() * 1.6, 1 + rnd() * 2)); rocks.cols.push(grey()); } else { pines.mats.push(mm); pines.cols.push(grey()); } }
     else if (bz === 'coast') { if (sea || rnd() < 0.6) { palms.mats.push(mm); palms.cols.push(grey()); } else { trees.mats.push(mm); trees.cols.push(grey()); } }
     else { // countryside: a mix of trees so the fields do not look bare
-      const q = rnd(); const B = q < 0.26 ? trees : q < 0.42 ? talls : q < 0.56 ? bamboos : q < 0.7 ? bananas : q < 0.8 ? palms : q < 0.95 ? bushes : hays; B.mats.push(mm); B.cols.push(grey());
+      /* the wild map alternates open savanna (a few big trees, scrub) with thick jungle */
+      const jung = map.wild && Math.sin(s / 240 + 1) > -0.15;
+      const q = rnd(); const B = map.wild ? (jung ? (q < 0.3 ? trees : q < 0.55 ? talls : q < 0.72 ? bananas : q < 0.86 ? bamboos : bushes) : (q < 0.45 ? palms : q < 0.6 ? trees : bushes)) : q < 0.26 ? trees : q < 0.42 ? talls : q < 0.56 ? bamboos : q < 0.7 ? bananas : q < 0.8 ? palms : q < 0.95 ? bushes : hays; if (!map.wild || jung || rnd() < 0.45) { B.mats.push(mm); B.cols.push(grey()); }
+      if (map.wild) { for (let e = 0; e < (jung ? (mobile ? 3 : 6) : 1); e++) { const lat2 = 3 + rnd() * (jung ? 70 : 140), s2 = s + rnd() * 6; if (lat2 + 6 > reach(s2, side, 150, 14)) continue; const q2 = rnd(), sc3 = (jung ? 0.9 : 0.8) + rnd() * 0.9, B2 = jung ? (q2 < 0.35 ? trees : q2 < 0.6 ? talls : q2 < 0.75 ? bananas : q2 < 0.88 ? bamboos : bushes) : (q2 < 0.5 ? palms : bushes); B2.mats.push(at(s2, side * (EDGE + lat2), -0.08, rnd() * 6.28, sc3, 0.85 + rnd() * 0.6, sc3)); B2.cols.push(grey()); } continue; }
       for (let e = 0; e < (mobile ? 1 : 2); e++) { const lat2 = 8 + rnd() * 130, s2 = s + rnd() * 6; if (lat2 + 6 > reach(s2, side, 150, 14)) continue; const q2 = rnd(), sc3 = 0.8 + rnd() * 0.7, B2 = q2 < 0.3 ? trees : q2 < 0.5 ? talls : q2 < 0.65 ? bamboos : q2 < 0.78 ? bananas : q2 < 0.9 ? bushes : hays; B2.mats.push(at(s2, side * (EDGE + lat2), -0.08, rnd() * 6.28, sc3, 0.85 + rnd() * 0.5, sc3)); B2.cols.push(grey()); }
     }
   }
@@ -702,6 +705,7 @@ export function buildWorld(scene, renderer, mobile, map) {
     // which side, if any, drops away here: the sea on a coast road, the valley on a pass
     dropSide(s) { const b = bio(s); return b === 'bridge' ? (isBr(s - 14) && isBr(s + 14) ? 2 : 0) : b === 'coast' || b === 'pass' ? OUT : 0; }, alleyLen: SW + 100, alleyHalf: 4.2,
     // is there something standing on the verge at this spot?
+    addObst(s, lat) { obst.push([T.OPEN ? s : ((s % T.LENGTH) + T.LENGTH) % T.LENGTH, lat]); obstSorted = false; },
     hitObst(s, x) {
       if (!obstSorted) { obst.sort((a, b) => a[0] - b[0]); obstSorted = true; }
       const sm = T.OPEN ? s : ((s % T.LENGTH) + T.LENGTH) % T.LENGTH; let lo = 0, hi = obst.length;

@@ -8,7 +8,6 @@ import * as T from './track.js';
 import * as TX from './textures.js';
 import * as M from './models.js';
 import { SNOW, CROWD, buildWorld } from './world.js';
-import { TIGER_IMG } from './tigerimg.js';
 import { XMAS_IMG } from './xmasimg.js';
 import { LANGS, setLang, getLang, tr, watch, retranslate, protect } from './i18n.js';
 import { MAPS, WEAPONS, UPGRADES, PAINTS, TIMES, WEATHERS, THEME_CARS, BIKES, MOVERS, ROUTE, SUITS, CHARS, TOUR_KM, TOUR_STAGES, tourStage, setRoute, ROUTES, DASHES, CUPS, CUP_PTS, RIDERS, KINDS, BOSSES, GEAR, SUPPLIES } from './maps.js';
@@ -319,7 +318,7 @@ let runner = M.makeRunner(PCOL); runner.grp.visible = false; scene.add(runner.gr
 const GLB2_YAW = Math.PI, CHAR_YAW = Math.PI; // which way each model faces in its file
 const GLB = { glb: { url: 'bike.json', yaw: Math.PI, len: 2.08 }, glb2: { url: 'bike2.json', yaw: GLB2_YAW, len: 2.08 },
   m_moped: { url: 'b_moped.json', yaw: Math.PI, len: 1.86 }, m_kx: { url: 'b_kx.json', yaw: Math.PI, len: 1.82 }, m_ebike: { url: 'b_ebike.json', yaw: Math.PI, len: 1.9 },
-  m_moto: { url: 'b_moto.json', yaw: Math.PI, len: 2.12 }, m_sport1: { url: 'b_sport1.json', yaw: Math.PI, len: 2.04 }, m_sport2: { url: 'b_sport2.json', yaw: 0, len: 2.08 }, m_r15: { url: 'b_r15.json', yaw: Math.PI, len: 1.98 }, m_r6: { url: 'b_r6.json', yaw: 0, len: 2.04 }, m_ex: { url: 'b_ex.json', yaw: 0, len: 1.96 } }, glbScenes = {}, glbWait = {};
+  m_moto: { url: 'b_moto.json', yaw: Math.PI, len: 2.12 }, m_sport1: { url: 'b_sport1.json', yaw: Math.PI, len: 2.04 }, m_sport2: { url: 'b_sport2.json', yaw: 0, len: 2.08 }, m_r15: { url: 'b_r15.json', yaw: Math.PI, len: 1.98 }, m_r6: { url: 'b_r6.json', yaw: 0, len: 2.04 }, m_ex: { url: 'b_ex.json', yaw: 0, len: 1.96 }, m_sr: { url: 'b_sr.json', yaw: 0, len: 2.05 } }, glbScenes = {}, glbWait = {};
 // Shop bikes are fetched the first time they are looked at or ridden, so the opening load stays the same size.
 function needGlb(id, cb) { if (!GLB[id]) return; if (glbScenes[id]) { if (cb) cb(); return; } if (glbWait[id]) { if (cb) glbWait[id].push(cb); return; } glbWait[id] = cb ? [cb] : [];
   GL.load(GLB[id].url, (g) => { glbScenes[id] = fitModel(g, GLB[id].len, GLB[id].yaw, false); const q = glbWait[id]; glbWait[id] = null; if (save.style === id) applyPaint(); for (const f of q) f(); }, undefined, (e) => { glbWait[id] = null; window.__glbErr = String(e && (e.message || e)); }); }
@@ -464,15 +463,15 @@ for (let i = 0; i < NCMAX; i++) {
 // Shape in metres along the truck (rel = distance ahead of its centre): steps from the tail up to RT, then a flat platform to the nose.
 const RAMP = { HL: 3.39, HW: 1.23, H: 3.55, R0: -3.75, RT: 1.15, VMIN: 6, VYMAX: 9.5 };
 /* uploaded vehicle models, used in place of the built-in shapes; several models share one kind of traffic */
-const VEH = { taxi: ['v_taxi'], sedan: ['v_atomic'], hatch: ['v_sport', 'v_gt3'], tuk: ['v_tuk'], suv: ['v_suv1', 'v_suv2', 'v_suv3', 'v_suv4', 'v_suv5', 'v_suv6', 'v_rapr'], van: ['v_van1', 'v_van2', 'v_van3', 'v_van4', 'v_van5'], truck: ['v_trk1', 'v_trk2', 'v_trk3', 'v_trk4', 'v_trk5', 'v_semi'], amb: ['v_amb'], bus: ['v_bus1', 'v_bus2', 'v_bus3', 'v_bus4'] }, vehScenes = {};
+const VEH = { taxi: ['v_tx1', 'v_tx2', 'v_tx3'], sedan: ['v_atomic'], hatch: ['v_sport', 'v_gt3'], tuk: ['v_tuk'], suv: ['v_suv1', 'v_suv2', 'v_suv3', 'v_suv4', 'v_suv5', 'v_suv6', 'v_rapr'], van: ['v_van1', 'v_van2', 'v_van3', 'v_van4', 'v_van5'], truck: ['v_trk1', 'v_trk2', 'v_trk3', 'v_trk4', 'v_trk5', 'v_semi'], amb: ['v_amb'], bus: ['v_bus1', 'v_bus2', 'v_bus3', 'v_bus4'] }, vehScenes = {};
 let stairsScene = null;
-const FITL = { v_gt3: 4.7, v_rapr: -5.9, v_pol1: 4.7, v_pol2: 4.4, v_pol3: 4.8, v_suv1: 4.6, v_suv2: 4.7, v_suv3: 4.4, v_suv4: 4.5, v_suv5: -4.5, v_suv6: 4.7, v_van1: 4.4, v_van2: -4.7, v_van3: 5.5, v_van4: 4.8, v_van5: 4.4, v_bus1: 10.5, v_bus2: -10.5, v_bus3: 7, v_bus4: 11.5, v_trk1: 8.6, v_trk2: 8.3, v_trk3: 7.4, v_trk4: 9.5, v_trk5: 8.5 }; // models that do not come in metres are sized to a real length
+const FITL = { v_tx1: 4.8, v_tx2: 4.6, v_tx3: -4.4, v_gt3: 4.7, v_rapr: -5.9, v_pol1: 4.7, v_pol2: 4.4, v_pol3: 4.8, v_suv1: 4.6, v_suv2: 4.7, v_suv3: 4.4, v_suv4: 4.5, v_suv5: -4.5, v_suv6: 4.7, v_van1: 4.4, v_van2: -4.7, v_van3: 5.5, v_van4: 4.8, v_van5: 4.4, v_bus1: 10.5, v_bus2: -10.5, v_bus3: 7, v_bus4: 11.5, v_trk1: 8.6, v_trk2: 8.3, v_trk3: 7.4, v_trk4: 9.5, v_trk5: 8.5 }; // models that do not come in metres are sized to a real length
 // bounds of what is actually drawn: stray helper lines and empties in a file must not size or lift the model
 function meshBox(root) { root.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); root.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); return b; }
 function prepModel(g, len) { let sc = g.scene; bakeSkins(sc); if (!sc.parent) { sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1); } mergeByMaterial(sc); if (len) { sc.updateMatrixWorld(true); const b0 = meshBox(sc), s0 = b0.getSize(new THREE.Vector3()), k = Math.abs(len) / Math.max(s0.x, s0.z, 1e-6), w = new THREE.Group(); sc.position.set(-(b0.min.x + b0.max.x) / 2, -b0.min.y, -(b0.min.z + b0.max.z) / 2); const t = new THREE.Group(); t.add(sc); t.scale.setScalar(k); if (s0.x > s0.z) t.rotation.y = Math.PI / 2; if (len < 0) t.rotation.y += Math.PI; w.add(t); w.updateMatrixWorld(true); sc = w; }
   const box = meshBox(sc), sz = box.getSize(new THREE.Vector3()); sc.rotation.y = Math.PI; /* the models face +z, the game drives towards -z */ sc.traverse((o) => { if (o.isMesh) { o.castShadow = !TOUCH; o.frustumCulled = false; if (!o.geometry.attributes.normal) { o.geometry.computeVertexNormals(); if (o.material) { o.material.flatShading = false; o.material.needsUpdate = true; } } if (o.material) o.material.envMapIntensity = 0.6; } }); const holder = new THREE.Group(); holder.add(sc); return { scene: holder, halfLen: sz.z / 2, halfW: sz.x / 2, top: sz.y }; }
-const VEH_FIRST = ['v_taxi', 'v_atomic', 'v_sport', 'v_suv1', 'v_van5', 'v_bus1', 'v_trk3']; // the lightest of each kind: enough to fill the road while the rest arrive
-for (const t of Object.keys(VEH)) for (const f of VEH[t]) GL.load(f + '.json', (g) => { { const vs = prepModel(g, FITL[f]); vs.f = f; (vehScenes[t] || (vehScenes[t] = [])).push(vs); } if ((t === 'tuk' || t === 'amb') && !CAR_TYPES.includes(t)) CAR_TYPES.push(t); for (const c of cars) if (c.type === t && !c.ramp && !c.model) wearModel(c); if (t === 'truck') dressZones(); }, undefined, (e) => { window.__vehErr = t + ': ' + String(e && (e.stack || e.message || e)).slice(0, 300); }, VEH_FIRST.includes(f) ? 0 : ['v_gt3', 'v_rapr', 'v_bus4', 'v_suv5', 'v_bus3', 'v_trk4', 'v_trk5'].includes(f) ? 6 : 4);
+const VEH_FIRST = ['v_tx2', 'v_atomic', 'v_sport', 'v_suv1', 'v_van5', 'v_bus1', 'v_trk3']; // the lightest of each kind: enough to fill the road while the rest arrive
+for (const t of Object.keys(VEH)) for (const f of VEH[t]) GL.load(f + '.json', (g) => { { const vs = prepModel(g, FITL[f]); vs.f = f; (vehScenes[t] || (vehScenes[t] = [])).push(vs); } if ((t === 'tuk' || t === 'amb') && !CAR_TYPES.includes(t)) CAR_TYPES.push(t); for (const c of cars) if (c.type === t && !c.ramp && !c.model) wearModel(c); if (t === 'truck') dressZones(); if (t === 'taxi' || t === 'bus') placeStops(); }, undefined, (e) => { window.__vehErr = t + ': ' + String(e && (e.stack || e.message || e)).slice(0, 300); }, VEH_FIRST.includes(f) ? 0 : ['v_gt3', 'v_rapr', 'v_bus4', 'v_suv5', 'v_bus3', 'v_trk4', 'v_trk5'].includes(f) ? 6 : 4);
 GL.load('v_stairs.json', (g) => { stairsScene = prepModel(g); }, undefined, () => {}, 2);
 function wearModel(c) { const list = !c.ramp && vehScenes[c.type], vs = list && list.length ? pick(list) : null; if (c.model) { c.grp.remove(c.model); c.model = null; } if (!vs) return; c.model = vs.scene.clone(true); c.grp.add(c.model); c.paint.visible = c.detail.visible = false; c.halfLen = vs.halfLen; c.halfW = vs.halfW; c.top = vs.top; }
 function dressCar(c, forced) {
@@ -569,7 +568,7 @@ const copPool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 
 copPool.scale.set(15, 1, 15); copPool.visible = false; copPool.renderOrder = 4; scene.add(copPool);
 const PED_N = TOUCH ? 4 : 5, DOG_N = 2;
 const SHIRTS = [0xf2f2f2, 0xe8b4b4, 0xb7d3ef, 0xf3e3a0, 0xbfe3c4, 0xd9c2ef, 0xf0c9a0];
-const peds = [], dogs = [], cows = [];
+const peds = [], dogs = [], cows = [], BUF_YAW = Math.PI / 2;
 /* everyday two-wheelers sharing the road: ride-hail scooters (alone or with a passenger), delivery riders, kids on bicycles */
 const logoMat = new THREE.MeshStandardMaterial({ map: M.logoAtlas(), roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const MOV_N = TOUCH ? 7 : 11, movers = [], moverMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.08 });
@@ -799,7 +798,7 @@ async function loadMap(m, done) {
   if (world) world.dispose();
   map = m; trackOf(m);
   ldSet(50, 'DỰNG ĐƯỜNG PHỐ…'); await paint();
-  world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather();
+  world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather(); placeWild(); placeStops();
   renderer.toneMappingExposure = world.theme.exposure;
   if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target);
   LAPS = lapsOf(m);
@@ -821,7 +820,51 @@ async function loadMap(m, done) {
     if (done) done();
   }, wait);
 }
-function loadMapNow(m) { if (world) world.dispose(); map = m; trackOf(m); world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather(); renderer.toneMappingExposure = world.theme.exposure; if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target); LAPS = m.laps; }
+/* taxi ranks and bus stops on city streets: a shelter or sign on the pavement and one to three vehicles waiting in a lay-by beside the kerb */
+const stopG = new THREE.Group(); scene.add(stopG); const stopScenes = {}; let stopAsked = false, taxiStandG = null;
+function taxiStand() {
+  if (taxiStandG) return taxiStandG.clone(true);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const c = cv.getContext('2d'); c.fillStyle = '#F5B700'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#18191C'; c.fillRect(0, 0, 256, 10); c.fillRect(0, 86, 256, 10); c.font = '800 62px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TAXI', 128, 50);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2c2e33, roughness: 0.6 }), yel = new THREE.MeshStandardMaterial({ color: 0xF5B700, roughness: 0.6 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.1, 8), dark); pole.position.y = 1.55; g.add(pole);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 1.6), [new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), yel, yel, yel, yel]); board.position.y = 2.75; g.add(board);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 3.4), yel); roof.position.set(0.5, 2.35, 0); g.add(roof);
+  for (const z of [-1.5, 1.5]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.35, 6), dark); leg.position.set(1.1, 1.17, z); g.add(leg); }
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 2.4), dark); bench.position.set(0.9, 0.5, 0); g.add(bench);
+  g.traverse((m) => { if (m.isMesh) m.castShadow = !TOUCH; }); taxiStandG = g; return g.clone(true);
+}
+function placeStops() {
+  stopG.clear(); if (!world || !map) return;
+  if (!stopAsked) { stopAsked = true; for (const k of ['s_bs1', 's_bs2']) GL.load(k + '.json', (g) => { stopScenes[k] = prepModel(g, k === 's_bs1' ? 5.6 : 4.6); placeStops(); }, undefined, () => {}, 2); }
+  let sd0 = ((map.seed || 1) * 9301 + 49297) & 0x7fffffff; const rnd = () => (sd0 = (sd0 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const f = T.makeFrame(), bayMat = new THREE.MeshStandardMaterial({ color: 0x2a2b2f, roughness: 0.95 }), lineMat = new THREE.MeshStandardMaterial({ color: 0xF5B700, roughness: 0.8 }), first = !world._stops; world._stops = true;
+  world._stopList = [];
+  let side = 1, kind = 0, last = -1e9;
+  for (let s = 140; s < T.LENGTH - 140; s += 20) {
+    if (s - last < 300 || world.biomeAt(s) !== 'city' || world.biomeAt(s - 60) !== 'city' || world.biomeAt(s + 60) !== 'city') continue;
+    let ok = true; for (let d = -40; d <= 40; d += 10) if (Math.abs(T.frame(s + d, f).k) > 0.003) ok = false;
+    if (!ok || world.crosses.some((c) => Math.abs(T.wrap(c.s - s)) < 60) || inZone(s, side * 5.2, 45)) continue;
+    const taxi = kind % 2 === 0, n = 1 + Math.floor(rnd() * 3), hl = taxi ? 2.4 : 5.4, hw = taxi ? 0.95 : 1.3, gap = hl * 2 + 1.2, list = taxi ? vehScenes.taxi : vehScenes.bus;
+    const put = (o, ss, lat, yaw) => { T.frame(ss, f); o.position.copy(f.pos).addScaledVector(f.right, lat); o.position.y = f.pos.y + T.CURB_H; o.rotation.y = -f.h + yaw; stopG.add(o); };
+    const sh = taxi ? taxiStand() : (stopScenes[kind % 4 === 1 ? 's_bs1' : 's_bs2'] || stopScenes.s_bs1 || stopScenes.s_bs2 || {}).scene; if (sh) put(taxi ? sh : sh.clone(true), s + side * 3, side * (RH + 4.1), taxi ? (side > 0 ? Math.PI : 0) : (side > 0 ? STOP_YAW : STOP_YAW + Math.PI));
+    const L = n * gap + 1.5, bay = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.7, 0.03, L), bayMat); bay.receiveShadow = true; put(bay, s - side * (L / 2 - hl - 1), side * (RH + 0.45 + hw), 0);
+    const ln = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, L), lineMat); put(ln, s - side * (L / 2 - hl - 1), side * (RH + 0.85 + hw * 2), 0);
+    for (let i = 0; i < n; i++) { const ss = s - side * i * gap; if (list && list.length) { const fit = taxi ? list : list.filter((q) => q.halfLen < 6), vs = (fit.length ? fit : list)[(i + kind) % (fit.length || list.length)]; put(vs.scene.clone(true), ss, side * (RH + 0.45 + hw), side < 0 ? Math.PI : 0); }
+      if (first && world.addObst) for (let d = -hl; d <= hl; d += 1) for (const w of [-hw * 0.6, hw * 0.6]) world.addObst(ss + d, side * (RH + 0.45 + hw) + w); }
+    (world._stopList || (world._stopList = [])).push([s, side, taxi, n]);
+    last = s; side = -side; kind++;
+  }
+}
+const STOP_YAW = 0;
+/* the wild map's landmark: giant elephant statues standing over the road */
+let eleScene = null, eleAsked = false; const wildG = new THREE.Group(); scene.add(wildG);
+function placeWild() {
+  wildG.clear(); if (!map || !map.wild) return;
+  if (!eleScene) { if (!eleAsked) { eleAsked = true; GL.load('a_ele.json', (g) => { const sc = g.scene; sc.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(sc), sz = b.getSize(new THREE.Vector3()); sc.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); const w = new THREE.Group(); w.add(sc); w.scale.setScalar(1 / Math.max(1e-4, sz.y)); eleScene = w; placeWild(); }, undefined, () => {}); } return; }
+  const f = T.makeFrame(), spots = [70, 0.17, 0.34, 0.5, 0.67, 0.84];
+  spots.forEach((u, i) => { const s = u > 1 ? u : u * T.LENGTH, sd = i % 2 ? -1 : 1, H = i === 0 ? 34 : 24; T.frame(s, f); const o = eleScene.clone(true); o.scale.multiplyScalar(H); o.position.copy(f.pos).addScaledVector(f.right, sd * (HALF + 16 + H * 0.5)); o.position.y = f.pos.y - 0.5; o.lookAt(f.pos.x, o.position.y, f.pos.z); o.traverse((m) => { if (m.isMesh) { m.castShadow = !TOUCH; m.frustumCulled = false; } }); wildG.add(o); });
+}
+function loadMapNow(m) { if (world) world.dispose(); map = m; trackOf(m); world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather(); placeWild(); placeStops(); renderer.toneMappingExposure = world.theme.exposure; if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target); LAPS = m.laps; }
 
 /* ================= game flow ================= */
 let state = 'menu';
@@ -1429,14 +1472,17 @@ let planesAsked = false;
 function needPlanes() { if (planesAsked) return; planesAsked = true; for (const [f, len, rot] of PLANES) GL.load(f + '.json', (g) => { const pl = weather.plane; if (!pl) return; const sc = g.scene; bakeSkins(sc); mergeByMaterial(sc); sc.updateMatrixWorld(true);
   const b0 = meshBox(sc), s0 = b0.getSize(new THREE.Vector3()), k = len / Math.max(s0.x, s0.y, s0.z, 1e-6), t = new THREE.Group(); sc.position.set(-(b0.min.x + b0.max.x) / 2, -(b0.min.y + b0.max.y) / 2, -(b0.min.z + b0.max.z) / 2); t.add(sc); t.scale.setScalar(k); if (rot) t.rotation.set(rot[0], rot[1], rot[2]); else if (s0.x > s0.z) t.rotation.y = Math.PI / 2;
   sc.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material.fog = false; } }); const lamps = pl.userData.lamps || []; for (const ch of [...pl.children]) if (!lamps.includes(ch) && !planeKinds.includes(ch)) ch.visible = false; t.visible = !planeKinds.length; t.name = f; pl.add(t); planeKinds.push(t); }, undefined, () => {}, true); }
-/* a tiger standing in the road: two crossed cards with the side and three-quarter views of the uploaded model */
-new THREE.TextureLoader().load(TIGER_IMG, (tex) => {
-  tex.colorSpace = THREE.SRGBColorSpace; const R = 1.7, y0 = -0.4 * R, y1 = 1.6 * R;
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, y0, -R, 0, y0, R, 0, y1, R, 0, y1, -R, -R, y0, -0.9, R, y0, -0.9, R, y1, -0.9, -R, y1, -0.9], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0.5, 1, 0, 1, 0.5, 0, 1, 0, 1, 1, 0.5, 1], 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(8).fill([0, 1, 0]).flat(), 3)); geo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.3 });
-  for (const q of cows) { for (const ch of [...q.o.grp.children]) ch.visible = false; const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.92); q.o.grp.add(m); }
-});
+/* buffalo: the uploaded animated model, cloned for each of the three animals of a stampede */
+let BUF = null;
+function dressCow(q) {
+  if (!BUF || q.rig) return; for (const ch of q.o.grp.children) ch.visible = false;
+  const o = SkeletonUtils.clone(BUF.scene); o.scale.multiplyScalar(BUF.k); o.position.y -= BUF.y0 * BUF.k; o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !TOUCH; } });
+  const h = new THREE.Group(); h.add(o); h.rotation.y = BUF.yaw; const mixer = new THREE.AnimationMixer(o); mixer.clipAction(BUF.run).play(); q.rig = { h, mixer }; q.o.grp.add(h);
+}
+GL.load('a_buf.json', (g) => {
+  const sc = g.scene; sc.updateMatrixWorld(true); const box = new THREE.Box3(); sc.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
+  const sz = box.getSize(new THREE.Vector3()); BUF = { scene: sc, run: g.animations[0], k: 1.8 / Math.max(1e-4, sz.y), y0: box.min.y, yaw: BUF_YAW }; for (const q of cows) dressCow(q);
+}, undefined, () => {}, 1);
 /* the uploaded rigged characters: people walking, running and crossing the road, and the crowd at the finish */
 const PEOPLE = [];
 for (let i = 0; i < 12; i++) GL.load('p' + i + '.json', (g) => {
@@ -1888,18 +1934,40 @@ function updateCrossers(dt) {
   }
   if (playing) {
     cowT -= dt;
-    if (cowT <= 0) { // now and then a tiger is simply standing in the road: no warning, it does not move
-      cowT = rand(18, 40); const s0 = p.s + rand(170, 260), bz = world.biomeAt(s0);
-      if (bz !== 'city' && bz !== 'bridge' && !(T.OPEN && s0 > T.LENGTH - 150) && !inZone(s0, 0, 30)) { const q = cows.find((e) => !e.on); if (q) { q.on = true; q.s = s0; q.dir = 1; q.x = rand(-HALF + 1.6, HALF - 1.6); q.v = 0; q.yaw = rand(-0.4, 0.4); q.ph = 0; q.stun = 0; q.o.grp.visible = true; } }
+    if (cowT <= 0) {
+      /* countryside only: now and then two or three buffalo break loose and run wild on the road */
+      cowT = rand(20, 44); const s0 = p.s + rand(170, 260);
+      if (world.biomeAt(s0) === 'rural' && !(T.OPEN && s0 > T.LENGTH - 150) && !inZone(s0, 0, 30) && !cows.some((e) => e.on)) {
+        const n = Math.random() < 0.5 ? 2 : 3, sd = Math.random() < 0.5 ? 1 : -1;
+        for (let i = 0; i < n; i++) { const q = cows[i]; Object.assign(q, { on: true, s: s0 + i * rand(4, 8), x: sd * (HALF + 2 + i * 1.6), vs: 0, vx: 0, yaw: 0, stun: 0, life: rand(22, 34), wt: 0, tx: rand(-HALF + 1, HALF - 1), tv: rand(-6, 6) }); dressCow(q); q.o.grp.visible = true; }
+        banner('TRÂU ĐIÊN CHẠY LOẠN!', 'bad', 1.4); audio.tone(90, 60, 0.7, 0.5, 'sawtooth');
+      }
     }
   }
   for (const q of cows) {
     if (!q.on) continue;
+    const ds = T.OPEN ? q.s - p.s : T.wrap(q.s - p.s), dx = q.x - p.x; q.life -= dt;
+    let ws = 0, wx = 0;
     if (q.stun > 0) q.stun -= dt;
-    const ds = T.OPEN ? q.s - p.s : T.wrap(q.s - p.s), dx = q.x - p.x;
-    if (playing && p.mode === 'ride' && p.invuln <= 0 && q.stun <= 0 && Math.abs(ds) < 1.0 && Math.abs(dx) < 1.1) { q.stun = 2; audio.tone(120, 70, 0.9, 0.5, 'sawtooth'); impact(p.v, -1, dx <= 0 ? 1 : -1, ['ĐỤNG HỔ!', 'TÔNG HỔ - TÉ XE!', 'TÔNG HỔ - VĂNG XE!'], 2); }
-    for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive' && Math.abs(r.s - q.s) < 0.9 && Math.abs(r.x - q.x) < 1.3) { r.state = 'fall'; r.t = 0; r.spin = r.x >= q.x ? 1 : -1; r.wind = -1; r.dmg += 20 + r.v * 0.4; } }
-    if (ds < -45 || ds > 900) { q.on = false; q.o.grp.visible = false; }
+    else if (q.life <= 0 || world.biomeAt(q.s) !== 'rural') { wx = Math.sign(q.x || 1) * 9; ws = 4; }
+    else {
+      /* it goes for whoever is nearest on the road: the player, a rival or someone on foot; with no one near it just charges about */
+      let bd = 46, ts = 0, tx = 0, got = false;
+      const see = (s2, x2, lead) => { const d = (T.OPEN ? s2 - q.s : T.wrap(s2 - q.s)) + lead, dd = Math.hypot(d, x2 - q.x); if (dd < bd) { bd = dd; ts = d; tx = x2 - q.x; got = true; } };
+      if (playing && (p.mode === 'ride' || p.mode === 'run')) see(p.s, p.x, p.mode === 'ride' ? p.v * 0.35 : 0);
+      for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive') see(r.s, r.x, r.v * 0.35); }
+      for (const w of peds) if (w.on && !(w.fall > 0) && Math.abs(w.x) < RH) see(w.s, w.x, 0);
+      if (got) { const n = Math.hypot(ts, tx) || 1; ws = ts / n * 13; wx = tx / n * 13; }
+      else { q.wt -= dt; if (q.wt <= 0) { q.wt = rand(1.2, 2.8); q.tx = rand(-HALF + 1, HALF - 1); q.tv = rand(-9, 9); } ws = q.tv; wx = clamp((q.tx - q.x) * 1.5, -7, 7); }
+    }
+    q.vs = damp(q.vs, ws, 3, dt); q.vx = damp(q.vx, wx, 3, dt); q.s += q.vs * dt; q.x += q.vx * dt; if (!T.OPEN) q.s = T.wrap(q.s);
+    const sp = Math.hypot(q.vs, q.vx); if (sp > 0.8) q.yaw = -Math.atan2(q.vx, q.vs); if (q.rig) q.rig.mixer.update(dt * clamp(sp / 9, 0.25, 1.6));
+    if (q.stun <= 0) {
+      if (playing && p.mode === 'ride' && p.invuln <= 0 && Math.abs(ds) < 1.7 && Math.abs(dx) < 1.05) { q.stun = 1.2; q.vs *= 0.3; q.vx *= 0.3; audio.tone(120, 70, 0.9, 0.5, 'sawtooth'); impact(p.v + 10, -1, dx <= 0 ? 1 : -1, ['TRÂU HÚC!', 'TRÂU HÚC - TÉ XE!', 'TRÂU HÚC - VĂNG XE!'], 2); }
+      for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state !== 'alive') continue; const dr = T.OPEN ? r.s - q.s : T.wrap(r.s - q.s); if (Math.abs(dr) < 1.7 + r.v * dt && Math.abs(r.x - q.x) < 1.05) { r.state = 'fall'; r.t = 0; r.spin = r.x >= q.x ? 1 : -1; r.wind = -1; r.dmg += 18 + r.v * 0.3; q.stun = 1; } }
+      for (const w of peds) if (w.on && !(w.fall > 0) && Math.abs(w.x) < RH + 1) { const dw = T.OPEN ? w.s - q.s : T.wrap(w.s - q.s); if (Math.abs(dw) < 1.6 && Math.abs(w.x - q.x) < 1) knockJog(w); }
+    }
+    if (ds < -70 || ds > 600 || Math.abs(q.x) > HALF + 14) { q.on = false; q.o.grp.visible = false; }
   }
   // joggers keep to the edge of the road and now and then cut across it
   jogT -= dt; if (playing && jogT <= 0) { jogT = rand(7, 15); const q = peds.filter((e) => e.on && e.jog).length < 3 ? peds.find((e) => !e.on) : null, s0 = p.s + rand(140, 300); if (q && !(T.OPEN && s0 > T.LENGTH - 80) && world.biomeAt(s0) !== 'pass') { const sd = Math.random() < 0.5 ? 1 : -1; Object.assign(q, { on: true, jog: true, fall: 0, crossing: false, s: s0, x: sd * (RH - 0.9), dir: -sd, js: (Math.random() < 0.6 ? 1 : -1) * rand(3, 3.8), v: 3.4, stun: 0, ph: 0, ct: rand(3, 9) }); dressPed(q); q.run = true; q.v = 3.4; if (q.man) personGait(q.man, true); q.o.grp.visible = true; } }
@@ -2491,7 +2559,7 @@ const applyLang = () => { setLang(save.lang); document.documentElement.lang = sa
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
 setInterval(() => { const b = $('btnCheat'); if (b) b.hidden = !(state === 'menu' || state === 'paused') || !$('ovShop').hidden || !$('ovRec').hidden; }, 300); // the test button shows on the menu and the pause screen only
 setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v61 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v64 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });
@@ -2573,7 +2641,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, setMap, begin, run, position, step,
+    manual: (m) => { manual = m; }, setMap, begin, run, position, step, stops: () => world._stopList,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
@@ -2595,12 +2663,13 @@ if (DEBUG) {
     MATHOITIET: () => { const order = ['heavy', 'fog', 'storm', 'clear', 'shower', 'drizzle', 'wind', 'cloudy'], i = order.indexOf(weather.state.id), w = WEATHERS.find((q) => q.id === order[(i + 1) % order.length]); weather.set(world, w); wxT = 90; envChip(); fx('THỜI TIẾT: ' + w.name.toUpperCase(), ''); return 'Thời tiết đổi ngay sang: ' + w.name + ' (nhập lại để đổi tiếp)'; },
     MAHOIPHUC: () => { const racing = state === 'play' || state === 'paused' || state === 'countdown'; player.hp = maxHp; if (map.mode === 'tour') { player.fuel = 1; player.stam = 1; } fx('XE HỒI PHỤC 100%'); return racing ? 'Xe đã hồi phục 100%' + (map.mode === 'tour' ? ', đầy xăng và thể lực' : '') : 'Xe đã hồi phục (mã này chỉ có ý nghĩa khi đang đua)'; },
     MAMOKHOA: () => { save.unlockAll = !save.unlockAll; persist(); renderMenu(); fx('MỞ KHÓA TẤT CẢ MAP ' + (save.unlockAll ? 'BẬT' : 'TẮT')); return 'Mở khóa mọi map: ' + (save.unlockAll ? 'BẬT' : 'TẮT'); },
+    MAGIVESR1000: () => { save.bikes.m_sr = true; persist(); try { renderShop(); } catch (e) { /* shop not open */ } fx('ĐÃ NHẬN SPORT SR1000'); return 'Sport SR1000 đã vào kho đồ: mở Cửa hàng › Xe để chọn.'; },
     MAGIVEEX: () => { save.bikes.m_ex = true; persist(); try { renderShop(); } catch (e) { /* shop not open */ } fx('ĐÃ NHẬN CÔN TAY EX 150'); return 'Côn tay EX 150 đã vào kho đồ: mở Cửa hàng › KHO ĐỒ để dùng.'; },
     MAALLMAP: () => { save.unlockAll = true; persist(); renderMenu(); fx('ĐÃ MỞ TẤT CẢ MAP'); return 'Đã mở khoá toàn bộ map (kể cả map trùm).'; },
     MAONEHIT: () => { cheat.onehit = !cheat.onehit; fx('ONE HIT ' + (cheat.onehit ? 'BẬT' : 'TẮT')); return 'One hit: ' + (cheat.onehit ? 'BẬT — đấm/đá trúng là đối thủ văng xa' : 'TẮT'); },
   };
   // phone test panel: the same codes as buttons (test builds only)
-  { const NAMES = { MATANGHINH: 'Tàng hình', MACONGCOIN: '+9999 xu', MADUNGYEN: 'Xe đứng yên', MATHOITIET: 'Đổi thời tiết', MAHOIPHUC: 'Hồi phục xe', MAMOKHOA: 'Khoá / mở map', MAGIVEEX: 'Nhận EX 150', MAALLMAP: 'Mở tất cả map', MAONEHIT: 'One hit' }, M1 = $('cheatM'), L = $('cheatList'); let paused1 = false;
+  { const NAMES = { MATANGHINH: 'Tàng hình', MACONGCOIN: '+9999 xu', MADUNGYEN: 'Xe đứng yên', MATHOITIET: 'Đổi thời tiết', MAHOIPHUC: 'Hồi phục xe', MAMOKHOA: 'Khoá / mở map', MAGIVEEX: 'Nhận EX 150', MAGIVESR1000: 'Nhận SR1000', MAALLMAP: 'Mở tất cả map', MAONEHIT: 'One hit' }, M1 = $('cheatM'), L = $('cheatList'); let paused1 = false;
     const isOn = (c) => (c === 'MATANGHINH' ? cheat.ghost : c === 'MADUNGYEN' ? cheat.freeze : c === 'MAONEHIT' ? cheat.onehit : c === 'MAMOKHOA' ? !!save.unlockAll : false);
     const draw1 = () => { L.innerHTML = Object.keys(CODES).map((c) => `<button type="button" data-c="${c}" class="${isOn(c) ? 'on' : ''}">${NAMES[c] || c}</button>`).join(''); };
     $('btnCheat').addEventListener('click', () => { M1.hidden = false; $('cheatOut').textContent = ''; draw1(); if (state === 'play') { togglePause(); paused1 = true; } clearKeys(); });

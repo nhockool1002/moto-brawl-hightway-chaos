@@ -93,6 +93,8 @@ const D = [
   ["Đang đăng nhập:", "Signed in as:", "ログイン中：", "ເຂົ້າສູ່ລະບົບເປັນ:"],
   ["Không cần tài khoản vẫn chơi được: đóng cửa sổ này để chơi với tư cách khách.", "You can play without an account: close this window to play as a guest.", "アカウントなしでも遊べます：このウィンドウを閉じるとゲストとしてプレイできます。", "ຫຼິ້ນໄດ້ໂດຍບໍ່ຕ້ອງມີບັນຊີ: ປິດໜ້າຕ່າງນີ້ເພື່ອຫຼິ້ນເປັນແຂກ."],
   ["CHEAT · BẢN THỬ", "CHEATS · TEST BUILD", "チート・テスト版", "CHEAT · ສະບັບທົດລອງ"], ["Chỉ dùng khi thử nghiệm, sẽ gỡ khi phát hành.", "For testing only; removed at release.", "テスト専用。リリース時に削除します。", "ສຳລັບທົດສອບເທົ່ານັ້ນ, ຈະລຶບອອກຕອນປ່ອຍ."],
+  ['Siêu mô tô 1000 phân khối: 500 km/h khi chưa độ, chỉ dùng màu gốc', '1000 cc superbike: 500 km/h before tuning, stock colours only', '1000ccスーパーバイク：ノーマルで時速500km、純正カラーのみ', 'ຊູເປີໄບຄ໌ 1000 ຊີຊີ: 500 ກມ/ຊມ ກ່ອນແຕ່ງ, ສີເດີມເທົ່ານັ້ນ'],
+  ['Thảo nguyên · rừng rậm · thú hoang', 'Savanna · jungle · wild animals', 'サバンナ・密林・野生動物', 'ທົ່ງຫຍ້າ · ປ່າດົງ · ສັດປ່າ'], ['TRÂU ĐIÊN CHẠY LOẠN!', 'BUFFALO ON THE LOOSE!', '水牛が暴走中！', 'ຄວາຍບ້າແລ່ນວຸ້ນ!'], ['TRÂU HÚC!', 'GORED BY A BUFFALO!', '水牛に突かれた！', 'ຄວາຍຊົນ!'], ['TRÂU HÚC - TÉ XE!', 'BUFFALO HIT - CRASH!', '水牛に衝突・転倒！', 'ຄວາຍຊົນ - ລົ້ມ!'], ['TRÂU HÚC - VĂNG XE!', 'BUFFALO HIT - THROWN OFF!', '水牛に衝突・吹っ飛び！', 'ຄວາຍຊົນ - ກະເດັນ!'],
   ['Tay ga', 'Scooter', 'スクーター', 'ສະກູດເຕີ'], ['ĐÃ CÓ', 'OWNED', '所持', 'ມີແລ້ວ'], ['MUA', 'BUY', '購入', 'ຊື້'], ['TỐI ĐA', 'MAX', '最大', 'ສູງສຸດ'], ['Cấp', 'Lv', 'Lv', 'ລະດັບ'],
   ['Tốc độ', 'Speed', 'スピード', 'ຄວາມໄວ'], ['Độ bền', 'Durability', '耐久', 'ຄວາມທົນ'], ['Bẻ lái', 'Handling', 'ハンドリング', 'ການບັງຄັບ'], ['Đường xấu', 'Rough road', '悪路', 'ທາງຂຸຂະ'],
   // ---- modes, options ----

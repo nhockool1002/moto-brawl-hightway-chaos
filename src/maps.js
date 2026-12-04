@@ -19,6 +19,7 @@ export const MAPS = [
   { id: 'phonui', name: 'Phố Núi', sub: 'Thị trấn dưới chân đèo', biome: [[0, 'city'], [0.3, 'pass'], [0.8, 'rural']], weather: 'drizzle', V: [[0,0],[0,-1200],[500,-1200],[500,-700],[900,-700],[900,-1400],[1500,-1400],[1500,-300],[1000,-300],[1000,0]], R: 46, laps: 5, diff: 4, theme: 'overcast', cars: 0.8, rival: 1.0, police: 1.1, works: 3, ped: 12, dog: 16, mid: 0.05, seed: 305 },
   { id: 'xuyenviet', name: 'Xuyên Việt', sub: 'Phố · biển · đèo · đồng quê', biome: [[0, 'city'], [0.22, 'coast'], [0.5, 'pass'], [0.76, 'rural']], weather: 'shower', V: [[0,0],[0,-1600],[400,-1600],[400,-600],[800,-600],[800,-1600],[1200,-1600],[1200,-600],[1600,-600],[1600,-1600],[2000,-1600],[2000,0]], R: 50, laps: 3, diff: 5, theme: 'noon', cars: 1, rival: 1.03, police: 1.4, works: 4, ped: 9, dog: 12, mid: 0.1, seed: 306 },
   { id: 'baobien', name: 'Bão Biển', sub: 'Mưa bão · sóng lớn', biome: [[0, 'coast'], [0.6, 'pass']], weather: 'storm', V: [[0,0],[0,-1800],[600,-1800],[600,-1300],[1100,-1300],[1100,-1800],[1700,-1800],[1700,-900],[1200,-900],[1200,-500],[1700,-500],[1700,0]], R: 48, laps: 4, diff: 5, theme: 'overcast', cars: 0.7, rival: 1.03, police: 1, works: 3, ped: 30, dog: 0, mid: 0, seed: 307 },
+  { id: 'elephant', name: 'Elephant 🐘', sub: 'Thảo nguyên · rừng rậm · thú hoang', biome: 'rural', wild: true, weather: 'clear', V: [[0,0],[0,-1500],[300,-1500],[300,-400],[600,-400],[600,-1700],[900,-1700],[900,-900],[1150,-900],[1150,-300],[1400,-300],[1400,-1600],[1700,-1600],[1700,-1100],[1950,-1100],[1950,-1800],[2250,-1800],[2250,-500],[2500,-500],[2500,-1400],[2800,-1400],[2800,-250],[3100,-250],[3100,-1200],[3400,-1200],[3400,0]], R: 40, laps: 2, diff: 5, theme: 'noon', cars: 0.4, rival: 1.02, police: 0.3, works: 1, ped: 40, dog: 0, mid: 0, seed: 777 },
 ];
 export const WEAPONS = [
   { id: 'fist', name: 'Tay không', desc: 'Đấm nhanh, tầm ngắn', price: 0, dmg: 1, reach: 2.25, cd: 0.34, all: false },
@@ -100,6 +101,7 @@ export const BIKES = [
   { id: 'm_sport2', name: 'Siêu Sport Hắc Long', desc: 'Nhanh nhất cửa hàng trên đường nhựa khô', price: 4500, v: 1.5, hp: 5, steer: 1, rough: 0 },
   { id: 'm_r15', name: 'Sport R150', desc: 'Sport nhỏ gọn: lanh trong phố, chỉ dùng màu gốc', price: 3800, v: 0.4, hp: 0, steer: 1.08, rough: 0, noPaint: true },
   { id: 'm_r6', name: 'Sport R600', desc: 'Siêu sport 600 phân khối: rất nhanh, chỉ dùng màu gốc', price: 6000, v: 2.5, hp: 5, steer: 1.02, rough: 0, noPaint: true },
+  { id: 'm_sr', name: 'Sport SR1000', desc: 'Siêu mô tô 1000 phân khối: 500 km/h khi chưa độ, chỉ dùng màu gốc', price: 50000000, v: 500 / 3.6 - 58, hp: 9, steer: 1.0, rough: 0, noPaint: true },
   { id: 'm_ex', name: 'Côn tay EX 150', desc: 'Huyền thoại đường phố: 310 km/h khi chưa độ, chỉ dùng màu gốc', price: 99999999, v: 310 / 3.6 - 58, hp: 10, steer: 1.1, rough: 0.02, noPaint: true },
 ];
 // Invented rider names for the field, and the bosses that close each career tier.

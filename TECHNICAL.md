@@ -1,6 +1,6 @@
 # MOTO BRAWL 3D — Tài liệu kỹ thuật
 
-Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v61**.
+Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v64**.
 
 ## 1. Tổng quan
 
