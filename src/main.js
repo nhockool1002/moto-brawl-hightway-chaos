@@ -47,9 +47,14 @@ const HDA = !TOUCH && GFX !== 'std'; let asAll = 0, asDone = 0, asSkip = false;
       return Promise.resolve(new Response(new Blob([bytes], { type: head.split(';')[0] || 'application/octet-stream' }), { status: 200 }));
     } catch (e) { return Promise.reject(e); } }; }
 let asFail = 0;
-const GL = { load(url, ok, _progress, bad) {
+// Two classes of model. The first few (the player's bike and rider, the rivals, one vehicle of each kind) hold the loading screen. Everything else is "background": queued, fetched two at a time once the menu is up, and simply appears in the world when it lands.
+let bgAll = 0, bgDone = 0, bgLive = 0, bgOpen = false; const bgQ = [];
+// background order: lowest number first — police and people, then vehicles, the heaviest files last
+function bgPump() { while (bgOpen && bgLive < 2 && bgQ.length) { bgLive++; let bi = 0; for (let i = 1; i < bgQ.length; i++) if (bgQ[i].pr < bgQ[bi].pr) bi = i; const t = bgQ.splice(bi, 1)[0]; glRun(t.url, t.ok, t.bad, () => { bgLive--; bgDone++; bgPump(); }); } }
+function bgStart() { if (bgOpen) return; bgOpen = true; bgPump(); }
+function glRun(url, ok, bad, fin, lite) {
   // Models ship as small script files that hand over their data, because a script tag is the one kind of request every host of this page allows.
-  asAll++; const base = url.replace(/\.json$/, ''), keys = [...(HDA && /^(v_|p\d)/.test(base) ? ['hd/' + base] : []), base], fin = () => { asDone++; };
+  const base = url.replace(/\.json$/, ''), keys = [...(HDA && !lite && /^(v_|p\d)/.test(base) ? ['hd/' + base] : []), base]; // the first-screen models always come in their light form
   const next = (k, e) => { if (k + 1 < keys.length) tryK(k + 1); else { asFail++; window.__mdlErr = base + ': ' + String(e && (e.message || e) || 'không tải được'); try { if (bad) bad(e); } catch (x) { /* ignore */ } fin(); } };
   const tryK = (k) => { const key = keys[k], sEl = document.createElement('script'); sEl.async = true; sEl.src = key + '.js?b=' + BUILD_ID;
     sEl.onerror = () => { sEl.remove(); next(k, 'script'); };
@@ -57,7 +62,8 @@ const GL = { load(url, ok, _progress, bad) {
       try { new GLTFLoader().parse(JSON.stringify(d), '', (g) => { try { ok(g); } catch (e) { window.__mdlErr = base + ': ' + (e && e.message); } fin(); }, (e) => next(k, e)); } catch (e) { next(k, e); } };
     document.head.appendChild(sEl); };
   tryK(0);
-} };
+}
+const GL = { load(url, ok, _progress, bad, bg) { if (bg) { bgAll++; bgQ.push({ url, ok, bad, pr: bg === true ? 3 : bg }); bgPump(); return; } asAll++; glRun(url, ok, bad, () => { asDone++; }, true); } };
 const HD = GFX === 'hd', USE_POST = !TOUCH || HD;
 const renderer = new THREE.WebGLRenderer({ antialias: !USE_POST, powerPreference: 'high-performance', preserveDrawingBuffer: DEBUG });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -451,8 +457,9 @@ const FITL = { v_gt3: 4.7, v_rapr: -5.9, v_pol1: 4.7, v_pol2: 4.4, v_pol3: 4.8, 
 function meshBox(root) { root.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); root.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); return b; }
 function prepModel(g, len) { let sc = g.scene; bakeSkins(sc); if (!sc.parent) { sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1); } mergeByMaterial(sc); if (len) { sc.updateMatrixWorld(true); const b0 = meshBox(sc), s0 = b0.getSize(new THREE.Vector3()), k = Math.abs(len) / Math.max(s0.x, s0.z, 1e-6), w = new THREE.Group(); sc.position.set(-(b0.min.x + b0.max.x) / 2, -b0.min.y, -(b0.min.z + b0.max.z) / 2); const t = new THREE.Group(); t.add(sc); t.scale.setScalar(k); if (s0.x > s0.z) t.rotation.y = Math.PI / 2; if (len < 0) t.rotation.y += Math.PI; w.add(t); w.updateMatrixWorld(true); sc = w; }
   const box = meshBox(sc), sz = box.getSize(new THREE.Vector3()); sc.rotation.y = Math.PI; /* the models face +z, the game drives towards -z */ sc.traverse((o) => { if (o.isMesh) { o.castShadow = !TOUCH; o.frustumCulled = false; if (!o.geometry.attributes.normal) { o.geometry.computeVertexNormals(); if (o.material) { o.material.flatShading = false; o.material.needsUpdate = true; } } if (o.material) o.material.envMapIntensity = 0.6; } }); const holder = new THREE.Group(); holder.add(sc); return { scene: holder, halfLen: sz.z / 2, halfW: sz.x / 2, top: sz.y }; }
-for (const t of Object.keys(VEH)) for (const f of VEH[t]) GL.load(f + '.json', (g) => { { const vs = prepModel(g, FITL[f]); vs.f = f; (vehScenes[t] || (vehScenes[t] = [])).push(vs); } if ((t === 'tuk' || t === 'amb') && !CAR_TYPES.includes(t)) CAR_TYPES.push(t); for (const c of cars) if (c.type === t && !c.ramp && !c.model) wearModel(c); if (t === 'truck') dressZones(); }, undefined, (e) => { window.__vehErr = t + ': ' + String(e && (e.stack || e.message || e)).slice(0, 300); });
-GL.load('v_stairs.json', (g) => { stairsScene = prepModel(g); }, undefined, () => {});
+const VEH_FIRST = ['v_taxi', 'v_atomic', 'v_sport', 'v_suv1', 'v_van5', 'v_bus1', 'v_trk3']; // the lightest of each kind: enough to fill the road while the rest arrive
+for (const t of Object.keys(VEH)) for (const f of VEH[t]) GL.load(f + '.json', (g) => { { const vs = prepModel(g, FITL[f]); vs.f = f; (vehScenes[t] || (vehScenes[t] = [])).push(vs); } if ((t === 'tuk' || t === 'amb') && !CAR_TYPES.includes(t)) CAR_TYPES.push(t); for (const c of cars) if (c.type === t && !c.ramp && !c.model) wearModel(c); if (t === 'truck') dressZones(); }, undefined, (e) => { window.__vehErr = t + ': ' + String(e && (e.stack || e.message || e)).slice(0, 300); }, VEH_FIRST.includes(f) ? 0 : ['v_gt3', 'v_rapr', 'v_bus4', 'v_suv5', 'v_bus3', 'v_trk4', 'v_trk5'].includes(f) ? 6 : 4);
+GL.load('v_stairs.json', (g) => { stairsScene = prepModel(g); }, undefined, () => {}, 2);
 function wearModel(c) { const list = !c.ramp && vehScenes[c.type], vs = list && list.length ? pick(list) : null; if (c.model) { c.grp.remove(c.model); c.model = null; } if (!vs) return; c.model = vs.scene.clone(true); c.grp.add(c.model); c.paint.visible = c.detail.visible = false; c.halfLen = vs.halfLen; c.halfW = vs.halfW; c.top = vs.top; }
 function dressCar(c, forced) {
   const ramp = !forced && !!stairsScene && c.dir > 0 && Math.random() < 0.17 && !cars.some((o) => o !== c && o.ramp && o.on);
@@ -782,10 +789,10 @@ async function loadMap(m, done) {
   renderer.toneMappingExposure = world.theme.exposure;
   if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target);
   LAPS = lapsOf(m);
-  if (firstLoad) { // fetch every model before the first race so nothing pops in later; a click skips the wait
+  if (firstLoad) { // only the essentials hold the first screen; the rest of the models load behind the menu and the race
     const t1 = performance.now(), skip = () => { asSkip = true; }; el.addEventListener('pointerdown', skip);
     while (asDone < asAll && !asSkip && performance.now() - t1 < 90000) { ldSet(50 + 28 * asDone / Math.max(1, asAll), 'TẢI MÔ HÌNH 3D… ' + asDone + '/' + asAll + (performance.now() - t1 > 8000 ? ' · CHẠM ĐỂ BỎ QUA' : '')); await new Promise((r) => setTimeout(r, 150)); }
-    el.removeEventListener('pointerdown', skip);
+    el.removeEventListener('pointerdown', skip); bgStart();
   }
   ldSet(78, 'XẾP XE VÀ TAY ĐUA…'); await paint();
   attract();
@@ -1394,13 +1401,14 @@ function renderBackup() {
 // Patrol cars: three uploaded models. Each unit picks one afresh every time it comes out, so a chase can mix them.
 const polScenes = [];
 function wearPolice(o) { if (!polScenes.length) return; const vs = pick(polScenes); if (o.pm) o.grp.remove(o.pm); for (const ch of [...o.grp.children]) if (ch !== o.red && ch !== o.blue) ch.visible = false; o.pm = vs.scene.clone(true); o.grp.add(o.pm); o.grp.add(o.red, o.blue); o.red.visible = o.blue.visible = true; o.red.scale.set(0.7, 0.7, 0.7); o.blue.scale.set(0.7, 0.7, 0.7); o.red.position.set(-0.26, vs.top - 0.02, 0.18); o.blue.position.set(0.26, vs.top - 0.02, 0.18); o.halfLen = vs.halfLen; o.halfW = vs.halfW; o.top = vs.top + 0.05; }
-for (const f of ['v_pol1', 'v_pol2', 'v_pol3']) GL.load(f + '.json', (g) => { polScenes.push(prepModel(g, FITL[f])); for (const o of [copCar, ...backs.map((b) => b.o)]) if (!o.pm) wearPolice(o); }, undefined, () => {});
+for (const f of ['v_pol1', 'v_pol2', 'v_pol3']) GL.load(f + '.json', (g) => { polScenes.push(prepModel(g, FITL[f])); for (const o of [copCar, ...backs.map((b) => b.o)]) if (!o.pm) wearPolice(o); }, undefined, () => {}, 1);
 // Flyovers: two uploaded aircraft, one picked afresh for each pass
 const PLANES = [['v_plj', 34, null], ['v_plw', 30, [0, 0, 0]], ['v_pl15', 34, null], ['v_plf', 28, [Math.PI, 0, 0]]]; // [file, size in metres, rotation that puts the nose along +z, or null to lay the long axis that way]
 const planeKinds = []; let planeWas = false;
-for (const [f, len, rot] of PLANES) GL.load(f + '.json', (g) => { const pl = weather.plane; if (!pl) return; const sc = g.scene; bakeSkins(sc); mergeByMaterial(sc); sc.updateMatrixWorld(true);
+let planesAsked = false;
+function needPlanes() { if (planesAsked) return; planesAsked = true; for (const [f, len, rot] of PLANES) GL.load(f + '.json', (g) => { const pl = weather.plane; if (!pl) return; const sc = g.scene; bakeSkins(sc); mergeByMaterial(sc); sc.updateMatrixWorld(true);
   const b0 = meshBox(sc), s0 = b0.getSize(new THREE.Vector3()), k = len / Math.max(s0.x, s0.y, s0.z, 1e-6), t = new THREE.Group(); sc.position.set(-(b0.min.x + b0.max.x) / 2, -(b0.min.y + b0.max.y) / 2, -(b0.min.z + b0.max.z) / 2); t.add(sc); t.scale.setScalar(k); if (rot) t.rotation.set(rot[0], rot[1], rot[2]); else if (s0.x > s0.z) t.rotation.y = Math.PI / 2;
-  sc.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material.fog = false; } }); const lamps = pl.userData.lamps || []; for (const ch of [...pl.children]) if (!lamps.includes(ch) && !planeKinds.includes(ch)) ch.visible = false; t.visible = !planeKinds.length; t.name = f; pl.add(t); planeKinds.push(t); }, undefined, () => {});
+  sc.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material.fog = false; } }); const lamps = pl.userData.lamps || []; for (const ch of [...pl.children]) if (!lamps.includes(ch) && !planeKinds.includes(ch)) ch.visible = false; t.visible = !planeKinds.length; t.name = f; pl.add(t); planeKinds.push(t); }, undefined, () => {}, true); }
 /* a tiger standing in the road: two crossed cards with the side and three-quarter views of the uploaded model */
 new THREE.TextureLoader().load(TIGER_IMG, (tex) => {
   tex.colorSpace = THREE.SRGBColorSpace; const R = 1.7, y0 = -0.4 * R, y1 = 1.6 * R;
@@ -1414,7 +1422,7 @@ const PEOPLE = [];
 for (let i = 0; i < 12; i++) GL.load('p' + i + '.json', (g) => {
   const sc = g.scene; sc.updateMatrixWorld(true); const box = new THREE.Box3(); sc.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
   const h = Math.max(1e-4, box.max.y - box.min.y); PEOPLE.push({ scene: sc, walk: g.animations.find((a) => a.name === 'walk') || g.animations[0], run: g.animations.find((a) => a.name === 'run') || g.animations[0], k: 1.7 / h, y0: box.min.y });
-}, undefined, () => {});
+}, undefined, () => {}, 2);
 function makePerson(def, faceZ) {
   const o = SkeletonUtils.clone(def.scene), k = def.k * rand(0.94, 1.05); o.scale.multiplyScalar(k); o.position.y -= def.y0 * k; if (!faceZ) o.rotation.y = Math.PI;
   o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !TOUCH; } });
@@ -1553,7 +1561,7 @@ function renderFlagman(dt, t) {
 const PK_N = 4, pks = []; { const g = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 10), cap = new THREE.CylinderGeometry(0.09, 0.14, 0.14, 8).translate(0, 0.38, 0), m = new THREE.MeshStandardMaterial({ color: 0x2f8cff, emissive: 0x1a6dff, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.5 }), m2 = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.4, metalness: 0.7 }), ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4fb0ff, transparent: true, opacity: 0.55, depthWrite: false }));
   for (let i = 0; i < PK_N; i++) { const o = new THREE.Group(), can = new THREE.Group(); can.add(new THREE.Mesh(g, m), new THREE.Mesh(cap, m2)); can.rotation.z = 0.35; can.position.y = 0.75; o.add(can, ring.clone()); o.children[1].position.y = 0.05; o.visible = false; scene.add(o); pks.push({ o, can, on: false, s: 0, x: 0, t: i * 4 + 6 }); } }
 function updatePickups(dt) { const p = player, playing = state === 'play', t = performance.now() * 0.001;
-  { const pl = weather.plane; if (pl && planeKinds.length) { if (pl.visible && !planeWas) { const k = Math.floor(Math.random() * planeKinds.length); planeKinds.forEach((q, i) => { q.visible = i === k; }); } planeWas = pl.visible; } }
+  { const pl = weather.plane; if (pl && pl.visible) needPlanes(); if (pl && planeKinds.length) { if (pl.visible && !planeWas) { const k = Math.floor(Math.random() * planeKinds.length); planeKinds.forEach((q, i) => { q.visible = i === k; }); } planeWas = pl.visible; } }
   for (const q of pks) {
     if (!playing || !world) { if (state === 'menu' || state === 'loading') { q.on = false; q.o.visible = false; } continue; }
     const ds = q.on ? (T.OPEN ? q.s - p.s : T.wrap(q.s - p.s)) : 0;
@@ -2457,7 +2465,8 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v57 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone - asFail) + '/' + asAll + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v58 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });
@@ -2540,7 +2549,7 @@ if (DEBUG) {
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
     manual: (m) => { manual = m; }, setMap, begin, run, position,
-    get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
+    get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
 

@@ -1,6 +1,6 @@
 # MOTO BRAWL 3D — Tài liệu kỹ thuật
 
-Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v57**.
+Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v58**.
 
 ## 1. Tổng quan
 
@@ -65,18 +65,26 @@ Game nạp bằng thẻ `<script>` rồi đưa dữ liệu cho `GLTFLoader.parse
 
 Nếu chạy ở máy chủ thường (Vercel, GitHub Pages…), cách này vẫn hoạt động; không cần đổi.
 
-### 4.2 Bộ nạp `GL.load(url, ok, _, bad)`
+### 4.2 Bộ nạp `GL.load(url, ok, _, bad, bg)`
 
-- Đếm số file (`asAll`, `asDone`, `asFail`) cho màn hình tải và dòng trạng thái.
-- Với tên bắt đầu bằng `v_` hoặc `p<số>`, thử `hd/<tên>.js` trước (khi không phải máy cảm ứng và đồ hoạ không đặt "Thường"), không có thì dùng bản thường.
+Có hai lớp mô hình:
+
+- **Thiết yếu** (không truyền `bg`): giữ màn hình tải đầu tiên. Gồm xe và nhân vật của người chơi, nhân vật đối thủ, và mỗi loại ô tô một mẫu nhẹ nhất (`VEH_FIRST`). Luôn nạp bản thường, không thử bản HD. Tổng khoảng 5 MB.
+- **Nền** (`bg` là `true` hoặc một số ưu tiên): xếp vào hàng đợi `bgQ`, nạp hai file một lúc sau khi menu hiện (`bgStart()`), số nhỏ đi trước: 1 xe cảnh sát, 2 người đi bộ và xe thang, 4 ô tô, 6 các file nặng nhất. Mô hình về lúc nào thì xuất hiện trong game lúc đó.
+
+Ngoài ra:
+
+- Với tên bắt đầu bằng `v_` hoặc `p<số>`, mô hình nền thử `hd/<tên>.js` trước (khi không phải máy cảm ứng và đồ hoạ không đặt "Thường"), không có thì dùng bản thường.
 - Xe trong cửa hàng (`b_*`) và nhân vật (`r_*`) nạp **khi cần** (`needGlb`, `needRid`): lúc được chọn hoặc lúc mở xem trước.
+- Máy bay nạp ở lượt bay đầu tiên (`needPlanes`).
+- Dòng trạng thái đếm cả hai lớp và ghi `(đang tải nền)` khi hàng đợi chưa xong.
 
 ### 4.3 Tiền tố tên file
 
 | Tiền tố | Nội dung | Nạp lúc |
 |---|---|---|
-| `v_*` | ô tô, xe buýt, xe tải, xe cảnh sát, máy bay, xe thang | mở game |
-| `p0`–`p11` | người đi bộ, người chạy bộ, người cổ vũ | mở game |
+| `v_*` | ô tô, xe buýt, xe tải, xe cảnh sát, máy bay, xe thang | 7 mẫu lúc mở game, còn lại tải nền; máy bay khi có lượt bay |
+| `p0`–`p11` | người đi bộ, người chạy bộ, người cổ vũ | tải nền |
 | `b_*` | xe máy bán trong cửa hàng | khi chọn / xem trước |
 | `r_*` | nhân vật tay đua (người chơi và đối thủ) | khi chọn / xem trước |
 | `bike`, `bike2` | hai xe 3D đời đầu | khi chọn |
