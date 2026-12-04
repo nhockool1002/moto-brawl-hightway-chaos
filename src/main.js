@@ -859,10 +859,16 @@ const STOP_YAW = 0;
 /* the wild map's landmark: giant elephant statues standing over the road */
 let eleScene = null, eleAsked = false; const wildG = new THREE.Group(); scene.add(wildG);
 function placeWild() {
-  wildG.clear(); if (!map || !map.wild) return;
+  wildG.clear(); makeWild(); if (!map || !map.wild) return;
+  needBeasts();
   if (!eleScene) { if (!eleAsked) { eleAsked = true; GL.load('a_ele.json', (g) => { const sc = g.scene; sc.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(sc), sz = b.getSize(new THREE.Vector3()); sc.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); const w = new THREE.Group(); w.add(sc); w.scale.setScalar(1 / Math.max(1e-4, sz.y)); eleScene = w; placeWild(); }, undefined, () => {}); } return; }
-  const f = T.makeFrame(), spots = [70, 0.17, 0.34, 0.5, 0.67, 0.84];
-  spots.forEach((u, i) => { const s = u > 1 ? u : u * T.LENGTH, sd = i % 2 ? -1 : 1, H = i === 0 ? 34 : 24; T.frame(s, f); const o = eleScene.clone(true); o.scale.multiplyScalar(H); o.position.copy(f.pos).addScaledVector(f.right, sd * (HALF + 16 + H * 0.5)); o.position.y = f.pos.y - 0.5; o.lookAt(f.pos.x, o.position.y, f.pos.z); o.traverse((m) => { if (m.isMesh) { m.castShadow = !TOUCH; m.frustumCulled = false; } }); wildG.add(o); });
+  /* a pair of statues, one on each side, at the start and then about every 900 m all round the lap; sizes vary so they do not look copied */
+  const f = T.makeFrame(); let n = 0;
+  for (let s = 150; s < T.LENGTH - 60; s += 900, n++) for (const sd of [1, -1]) {
+    const H = n === 0 ? 30 : 18 + ((n * 7 + (sd > 0 ? 3 : 0)) % 5) * 3.5, ss = s + (sd > 0 ? 0 : 55); T.frame(ss, f);
+    const o = eleScene.clone(true); o.scale.multiplyScalar(H); o.position.copy(f.pos).addScaledVector(f.right, sd * (HALF + 13 + H * 0.38)); o.position.y = f.pos.y - 0.4;
+    T.frame(ss - 40, f); o.lookAt(f.pos.x, o.position.y, f.pos.z); o.traverse((m) => { if (m.isMesh) { m.castShadow = !TOUCH && n % 2 === 0; } }); wildG.add(o);
+  }
 }
 function loadMapNow(m) { if (world) world.dispose(); map = m; trackOf(m); world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather(); placeWild(); placeStops(); renderer.toneMappingExposure = world.theme.exposure; if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target); LAPS = m.laps; }
 
@@ -888,7 +894,7 @@ function resetRace() {
   cars.forEach((c, i) => { c.on = i < NC; c.grp.visible = c.on; if (c.on) spawnCar(c, 95 + i * 30, 125 + i * 30); else c.s = -1e6; });
   Object.assign(cop, { on: false, state: 'off', tg: -1 }); copCar.grp.visible = copMoto.grp.visible = false; copPool.visible = false; patrolT = rand(25, 45) / Math.max(0.4, map.police || 1);
   peds.forEach((p) => { p.on = false; p.o.grp.visible = false; }); dogs.forEach((d) => { d.on = false; d.o.grp.visible = false; });
-  for (const q of cows) { q.on = false; q.o.grp.visible = false; } cowT = rand(6, 14);
+  for (const q of cows) { q.on = false; q.o.grp.visible = false; q.w = null; } for (const a of WILD) a.q = null; dragonOff(); cowT = rand(6, 14);
   rollMissions(); player.copKo = 0;
   for (const q of movers) spawnMover(q, 60, 520);
   world.timeTo(map.theme, 0); applyWeather(); todT = rand(110, 180); wxT = rand(28, 55); envChip();
@@ -1137,7 +1143,7 @@ function lanePick(e, pref, oncomingCost = 6) {
     for (let i = 0; i < NC; i++) { const c = cars[i], ds = c.s - e.s; if (Math.abs(c.x - L) < 2.0 && ds > -4 && ds < (c.dir < 0 ? 95 : 30)) cost += c.dir < 0 ? 50 : 10 - ds * 0.1; }
     for (const z of world.zones) { const d0 = T.wrap(z.s0 - sm), d1 = T.wrap(z.s1 - sm); if (d0 < 50 && d1 > -3 && Math.abs(L - z.xc) < z.hw + 0.9) cost += 80; }
     for (const p of peds) if (p.on) { const ds = p.s - e.s; if (ds > 1 && ds < 28 && Math.abs(p.x - L) < 1.7) cost += 30; }
-    for (const p of cows) if (p.on) { const ds = p.s - e.s; if (ds > 1 && ds < 40 && Math.abs(p.x - L) < 2.4) cost += 60; }
+    for (const p of cows) if (p.on) { const ds = p.s - e.s; if (ds > 1 && ds < 40 && Math.abs(p.x - L) < (p.hl || 0) + 2.4) cost += 60; }
     for (const p of movers) if (p.on && !p.down) { const ds = p.s - e.s; if (ds > -2 && ds < (p.dir < 0 ? 70 : 26) && Math.abs(p.x - L) < 1.5) cost += p.dir < 0 ? 40 : 14; }
     if (cost < bc) { bc = cost; best = L; }
   }
@@ -1472,12 +1478,153 @@ let planesAsked = false;
 function needPlanes() { if (planesAsked) return; planesAsked = true; for (const [f, len, rot] of PLANES) GL.load(f + '.json', (g) => { const pl = weather.plane; if (!pl) return; const sc = g.scene; bakeSkins(sc); mergeByMaterial(sc); sc.updateMatrixWorld(true);
   const b0 = meshBox(sc), s0 = b0.getSize(new THREE.Vector3()), k = len / Math.max(s0.x, s0.y, s0.z, 1e-6), t = new THREE.Group(); sc.position.set(-(b0.min.x + b0.max.x) / 2, -(b0.min.y + b0.max.y) / 2, -(b0.min.z + b0.max.z) / 2); t.add(sc); t.scale.setScalar(k); if (rot) t.rotation.set(rot[0], rot[1], rot[2]); else if (s0.x > s0.z) t.rotation.y = Math.PI / 2;
   sc.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material.fog = false; } }); const lamps = pl.userData.lamps || []; for (const ch of [...pl.children]) if (!lamps.includes(ch) && !planeKinds.includes(ch)) ch.visible = false; t.visible = !planeKinds.length; t.name = f; pl.add(t); planeKinds.push(t); }, undefined, () => {}, true); }
+/* The wild map's animals, from the uploaded models. They live all round the lap (no waves): each has a home spot, lies or grazes there, wanders,
+   and goes for whatever comes near - the player, rivals, people on foot, the police and animals of other kinds. Only those near the player are simulated and drawn. */
+const SP = {
+  buf: { len: 3.3, hw: 0.8, walk: 2.5, run: 13, sight: 40, pow: 3, aggr: 1, msg: ['TRÂU HÚC!', 'TRÂU HÚC - TÉ XE!', 'TRÂU HÚC - VĂNG XE!'] },
+  cro: { file: 'a_cro', len: 6.5, hw: 0.9, walk: 1.3, run: 6.5, sight: 20, pow: 4, aggr: 1, lazy: 1, msg: ['CÁ SẤU CẮN!', 'CÁ SẤU ĐỚP - TÉ XE!', 'CÁ SẤU QUẬT - VĂNG XE!'] },
+  ana: { file: 'a_ana', len: 15, hw: 0.8, walk: 1.2, run: 3.2, sight: 16, pow: 5, aggr: 1, lazy: 1, msg: ['ĐỤNG TRĂN KHỔNG LỒ!', 'CÁN TRĂN - TÉ XE!', 'TRĂN QUẬT - VĂNG XE!'] },
+  elp: { file: 'a_elp', len: 6.5, hw: 1.3, walk: 2, run: 9, sight: 26, pow: 6, aggr: 1, msg: ['VOI QUẬT!', 'VOI HÚC - TÉ XE!', 'VOI HẤT - VĂNG XE!'] },
+  coy: { file: 'a_coy', len: 1.8, hw: 0.4, walk: 3, run: 15, sight: 42, pow: 1, aggr: 1, msg: ['SÓI ĐỒNG CỎ CẮN!', 'SÓI VỒ - TÉ XE!', 'SÓI VỒ - VĂNG XE!'] },
+  der: { file: 'a_der', tall: 2.1, len: 2, hw: 0.5, walk: 0, run: 14, sight: 28, pow: 0, flee: 1, still: 1, msg: ['ĐỤNG HƯƠU!', 'TÔNG HƯƠU - TÉ XE!', 'TÔNG HƯƠU - VĂNG XE!'] },
+  bra: { file: 'a_bra', len: 26, hl: 4.5, hw: 2.1, walk: 1.5, run: 1.5, sight: 0, pow: 9, still: 1, msg: ['ĐỤNG KHỦNG LONG!', 'TÔNG KHỦNG LONG - TÉ XE!', 'KHỦNG LONG GIẪM - VĂNG XE!'] },
+};
+const WILD = []; let beastAsked = false, wildT = 0;
+for (const q of cows) q.kind = 'buf';
+{ const n = TOUCH ? { cro: 2, ana: 1, elp: 1, coy: 3, der: 2, bra: 1 } : { cro: 3, ana: 2, elp: 2, coy: 4, der: 3, bra: 2 };
+  for (const k of Object.keys(n)) for (let i = 0; i < n[k]; i++) { const grp = new THREE.Group(); grp.visible = false; scene.add(grp); cows.push({ on: false, s: 0, x: 0, dir: 1, v: 0, ph: 0, stun: 0, o: { grp }, beast: k, kind: k, hl: SP[k].hl || SP[k].len / 2 }); } }
+function dressAnimal(q) {
+  if (q.kind === 'buf') { dressCow(q); return; }
+  const def = SP[q.kind]; if (!def.scene || q.rig) return; const h = new THREE.Group(); h.rotation.y = def.yaw;
+  if (def.still) { const o = def.scene.clone(true); o.scale.multiplyScalar(def.k); o.position.y -= def.y0 * def.k; o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !TOUCH; } }); h.add(o); q.rig = { h }; }
+  else { const o = SkeletonUtils.clone(def.scene); o.scale.multiplyScalar(def.k); o.position.y -= def.y0 * def.k; o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !TOUCH; } }); h.add(o);
+    const mixer = new THREE.AnimationMixer(o), aM = mixer.clipAction(def.move), aB = def.bite ? mixer.clipAction(def.bite) : null, aI = def.idle ? mixer.clipAction(def.idle) : null; aM.play(); q.rig = { h, mixer, aM, aB, aI, cur: aM }; }
+  q.o.grp.add(h);
+}
+function needBeasts() {
+  if (beastAsked) return; beastAsked = true;
+  for (const k of Object.keys(SP)) if (SP[k].file) GL.load(SP[k].file + '.json', (g) => {
+    const sc = g.scene, def = SP[k]; sc.updateMatrixWorld(true); let box;
+    if (def.still) { bakeSkins(sc); sc.updateMatrixWorld(true); box = meshBox(sc); }
+    else { box = new THREE.Box3(); sc.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } }); }
+    const sz = box.getSize(new THREE.Vector3()); def.scene = sc; def.k = def.tall ? def.tall / Math.max(sz.y, 1e-4) : def.len / Math.max(sz.x, sz.z, 1e-4); def.y0 = box.min.y; def.yaw = sz.x > sz.z ? Math.PI / 2 : Math.PI;
+    def.move = g.animations.find((a) => /Run/i.test(a.name)) || g.animations[0]; def.bite = g.animations.find((a) => /Bite|Strike|Attack/i.test(a.name)); def.idle = g.animations.find((a) => /Idle/i.test(a.name));
+    for (const q of cows) if (q.kind === k && q.on) dressAnimal(q);
+  }, undefined, () => {});
+}
+function makeWild() {
+  for (const a of WILD) if (a.q) { a.q.on = false; a.q.o.grp.visible = false; a.q.w = null; } WILD.length = 0; if (!map || !map.wild) return;
+  let sd0 = ((map.seed || 1) * 7919 + 13) & 0x7fffffff; const rnd = () => (sd0 = (sd0 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const mk = (k, s, x) => WILD.push({ k, s, x, hs: s, hx: x, st: 'idle', t: rnd() * 10, vs: 0, vx: 0, yaw: rnd() * 6.28, ds_: 0, dx_: 1, stun: 0, cd: 0, bite: 0, ft: 0, ph: rnd() * 6, out: false, q: null });
+  for (let s = 200; s < T.LENGTH - 120; s += 28 + rnd() * 40) {
+    const r = rnd(), sd = rnd() < 0.5 ? 1 : -1, k = r < 0.2 ? 'cro' : r < 0.32 ? 'ana' : r < 0.48 ? 'buf' : r < 0.6 ? 'elp' : r < 0.72 ? 'coy' : r < 0.9 ? 'der' : 'bra';
+    if (k === 'coy') { for (let i = 0; i < 3; i++) mk(k, s + i * 3, sd * (HALF + 2 + rnd() * 8)); }
+    else if (k === 'bra') mk(k, s, sd * (HALF + 6 + rnd() * 3));
+    else if (k === 'cro' || k === 'ana') mk(k, s, rnd() < 0.45 ? (rnd() * 2 - 1) * (HALF - 1) : sd * (HALF + 1 + rnd() * 5));
+    else mk(k, s, sd * (HALF + 2 + rnd() * 9));
+  }
+}
+function wildStep(dt, playing) {
+  const p = player, wd = (d) => (T.OPEN ? d : T.wrap(d));
+  wildT -= dt; if (wildT <= 0) { wildT = 0.35; for (const a of WILD) { const ds = wd(a.s - p.s);
+    if (a.q) { if (ds < -110 || ds > 470) { a.q.on = false; a.q.o.grp.visible = false; a.q.w = null; a.q = null; } }
+    else if (ds > -80 && ds < 430) { const q = cows.find((e) => e.kind === a.k && !e.on); if (q) { a.q = q; q.w = a; q.on = true; q.stun = 0; dressAnimal(q); q.o.grp.visible = true; } } } }
+  const act = WILD.filter((a) => a.q);
+  for (const a of act) {
+    const D = SP[a.k], q = a.q; a.t -= dt; if (a.cd > 0) a.cd -= dt; if (a.bite > 0) a.bite -= dt;
+    let ws = 0, wx = 0, got = null, bd = D.sight, ts = 0, tx = 0;
+    const see = (s2, x2, lead, who) => { const d = wd(s2 - a.s) + lead, dd = Math.hypot(d, x2 - a.x); if (dd < bd) { bd = dd; ts = d; tx = x2 - a.x; got = who; } };
+    if (a.stun > 0) a.stun -= dt;
+    else {
+      if (D.aggr || D.flee) {
+        if (playing && (p.mode === 'ride' || p.mode === 'run')) see(p.s, p.x, p.mode === 'ride' ? p.v * 0.3 : 0, 'p');
+        for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive') see(r.s, r.x, r.v * 0.3, 'r'); }
+        if (cop.on) see(cop.s, cop.x, 0, 'c');
+        for (const w of peds) if (w.on && !(w.fall > 0) && Math.abs(w.x) < RH + 2) see(w.s, w.x, 0, 'w');
+        for (const b of act) if (b !== a && b.k !== a.k) { const Db = SP[b.k]; if (D.flee ? Db.aggr : (Db.pow < 9 && D.pow >= Db.pow - 2 && !(a.cd > 0))) see(b.s, b.x, 0, b); }
+      }
+      if (a.ft > 0) { a.ft -= dt; ws = a.fs; wx = a.fx; if (Math.abs(a.x) > HALF + 14 && a.fx * a.x > 0) wx = 0; }
+      else if (got && D.flee) { const n = bd || 1; a.fs = -ts / n * D.run; a.fx = -tx / n * D.run; if (Math.abs(a.x) > HALF + 12) a.fx = -Math.sign(a.x) * D.run; a.ft = 1.2; ws = a.fs; wx = a.fx; }
+      else if (got) { const n = Math.hypot(ts, tx) || 1; ws = ts / n * D.run; wx = tx / n * D.run; a.st = 'hunt'; a.t = 2; }
+      else if (a.st === 'go') { const d = wd(a.gs - a.s), e = a.gx - a.x, n = Math.hypot(d, e); if (n < 1.2 || a.t <= 0) { a.st = 'idle'; a.t = a.out && a.k === 'bra' ? rand(4, 9) : rand(5, 14) * (D.lazy ? 2.5 : 1); } else { ws = d / n * D.walk; wx = e / n * D.walk; } }
+      else if (a.t <= 0) {
+        /* time to move: out onto the road, or back to its own spot */
+        if (D.walk > 0) { a.st = 'go'; a.t = 45; a.out = !a.out; a.gs = a.hs + rand(-16, 16); a.gx = a.out ? rand(-HALF + 1, HALF - 1) * (a.k === 'bra' ? 0.5 : 1) : a.hx + rand(-1.5, 1.5); } else { a.st = 'idle'; a.t = rand(5, 12); }
+      }
+    }
+    a.vs = damp(a.vs, ws, 3, dt); a.vx = damp(a.vx, wx, 3, dt); a.s += a.vs * dt; a.x = clamp(a.x + a.vx * dt, -HALF - 18, HALF + 18); if (!T.OPEN) a.s = T.wrap(a.s);
+    const sp = Math.hypot(a.vs, a.vx); if (sp > 0.5) { a.yaw = -Math.atan2(a.vx, a.vs); a.ds_ = a.vs / sp; a.dx_ = a.vx / sp; }
+    const g = q.rig; if (g && g.mixer) { let want = a.bite > 0 && g.aB ? g.aB : sp > 0.4 ? g.aM : g.aI, rate = want === g.aM ? clamp(sp / (D.run * 0.75), 0.35, 1.6) : 1; if (!want) { want = g.aM; rate = 0; } if (want && g.cur !== want) { if (g.cur) g.cur.stop(); want.reset().play(); g.cur = want; } g.mixer.update(dt * rate); }
+    a.ph += dt * (a.k === 'der' ? 10 : 2.2); q.hop = D.still && sp > 0.8 ? Math.abs(Math.sin(a.ph)) * (a.k === 'der' ? 0.55 : 0.22) : 0;
+    q.s = a.s; q.x = a.x; q.yaw = a.yaw;
+    if (a.stun > 0) continue;
+    const hit = (s2, x2, pad) => { const d = wd(s2 - a.s), e = x2 - a.x, al = d * a.ds_ + e * a.dx_, pe = -d * a.dx_ + e * a.ds_; return Math.abs(al) < q.hl + pad && Math.abs(pe) < D.hw + pad; };
+    if (playing && p.mode === 'ride' && p.invuln <= 0 && hit(p.s, p.x, 0.5 + p.v * dt * 0.5)) { a.stun = 1.2; a.bite = 1; audio.tone(110, 60, 0.9, 0.5, 'sawtooth'); impact(p.v + 6, -1, a.x - p.x <= 0 ? 1 : -1, D.msg, 2); }
+    for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive' && hit(r.s, r.x, 0.5 + r.v * dt * 0.5)) { r.state = 'fall'; r.t = 0; r.spin = r.x >= a.x ? 1 : -1; r.wind = -1; r.dmg += 16 + r.v * 0.3; a.stun = 1; a.bite = 1; } }
+    for (const w of peds) if (w.on && !(w.fall > 0) && hit(w.s, w.x, 0.4)) { knockJog(w); a.bite = 1; }
+    if (cop.on && D.pow >= 3 && cop.state !== 'off' && hit(cop.s, cop.x, 1.3)) { a.stun = 2; a.bite = 1.2; copWreck('CẢNH SÁT BỊ THÚ DỮ TẤN CÔNG - CẮT ĐUÔI!'); }
+    if (got && typeof got === 'object' && !(a.cd > 0) && hit(got.s, got.x, SP[got.k].hw + 0.4)) {
+      /* two animals of different kinds meet: they go at each other, and the weaker one is driven off */
+      const b = got, Db = SP[b.k], lose = D.pow === Db.pow ? (Math.random() < 0.5 ? a : b) : D.pow < Db.pow ? a : b, win = lose === a ? b : a, Dl = SP[lose.k];
+      a.bite = b.bite = 1.4; a.cd = b.cd = 6; win.stun = 1.3; lose.stun = 0.7; lose.ft = 5; lose.fs = (wd(lose.s - win.s) >= 0 ? 1 : -1) * Math.max(Dl.run, 3) * 0.6; lose.fx = (lose.x >= win.x ? 1 : -1) * Math.max(Dl.run, 3) * 0.6;
+      sparkAt(a.s, a.x, 0.8, 10, 0xffe0c0, 4, 0.4);
+    }
+  }
+}
+/* The fire dragon, from the uploaded animated model. Out of town (and all the time on the wild map) it appears out of nowhere, wheels about the sky ahead, and is gone again;
+   on some passes it drops low and breathes fire onto one half of the road, which burns for a few seconds and has to be ridden round. */
+const drg = { asked: false, g: null, mixer: null, on: false, t: 5, life: 0, T: 1, ph: 0, side: 1, fireAt: -1, plan: false, fire: 0, burn: 0, fs: 0, fx: 0, pos: new THREE.Vector3(), tp: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4(), up: new THREE.Vector3(0, 1, 0), d: new THREE.Vector3() };
+function needDragon() {
+  if (drg.asked) return; drg.asked = true;
+  GL.load('a_drg.json', (g) => {
+    const o = g.scene; o.updateMatrixWorld(true); const box = new THREE.Box3(); o.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); m.frustumCulled = false; m.castShadow = false; } });
+    const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), k = 46 / Math.max(sz.x, sz.z, 1e-4); o.scale.multiplyScalar(k); o.position.sub(c.multiplyScalar(k));
+    const h = new THREE.Group(); h.add(o); h.rotation.y = sz.x > sz.z ? -Math.PI / 2 : 0; drg.g = new THREE.Group(); drg.g.add(h); drg.g.visible = false; scene.add(drg.g);
+    if (g.animations[0]) { drg.mixer = new THREE.AnimationMixer(o); drg.mixer.clipAction(g.animations[0]).play(); }
+  }, undefined, () => {}, map && map.wild ? undefined : 6);
+}
+function dragonOff() { drg.on = false; drg.fire = 0; drg.burn = 0; drg.t = rand(4, 9); if (drg.g) drg.g.visible = false; }
+function dragonStep(dt, playing) {
+  const p = player, bz = world.biomeAt(p.s), wild = !!map.wild, okZone = wild || bz === 'rural' || bz === 'pass', wd = (d) => (T.OPEN ? d : T.wrap(d));
+  if (drg.burn > 0) {
+    /* the patch of road it set alight */
+    drg.burn -= dt; for (let i = 0; i < 3; i++) sparkAt(drg.fs + rand(-8, 8), drg.fx + rand(-HALF / 2, HALF / 2), rand(0.1, 1.2), 2, Math.random() < 0.5 ? 0xff6a00 : 0xffd040, 4, 0.5);
+    const hw = HALF / 2 + 0.4;
+    if (playing && p.mode === 'ride' && p.invuln <= 0 && Math.abs(wd(p.s - drg.fs)) < 8.5 && Math.abs(p.x - drg.fx) < hw) impact(p.v + 8, 1, p.x >= drg.fx ? 1 : -1, ['BỎNG LỬA RỒNG!', 'LỬA RỒNG - TÉ XE!', 'LỬA RỒNG - VĂNG XE!'], 2);
+    for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive' && Math.abs(wd(r.s - drg.fs)) < 8.5 && Math.abs(r.x - drg.fx) < hw) { r.state = 'fall'; r.t = 0; r.spin = r.x >= drg.fx ? 1 : -1; r.wind = -1; r.dmg += 20; } }
+  }
+  if (!drg.g) { if (okZone && playing) needDragon(); return; }
+  if (!drg.on) {
+    drg.t -= dt; if (!(drg.t <= 0 && okZone && playing)) return;
+    drg.on = true; drg.life = drg.T = rand(11, 17); drg.ph = rand(0, 6.28); drg.side = Math.random() < 0.5 ? 1 : -1; drg.plan = false; drg.fire = 0;
+    drg.fireAt = Math.random() < (wild ? 0.7 : 0.5) ? rand(4, drg.T - 5) : -1; drg.g.visible = true; drg.first = true;
+  }
+  drg.life -= dt; const el = drg.T - drg.life, u = el / drg.T;
+  let low = false;
+  if (drg.fireAt > 0 && el > drg.fireAt - 2.2 && !drg.plan) { drg.plan = true; drg.fs = p.s + clamp(p.v * 5, 110, 300); drg.fx = (Math.random() < 0.5 ? -1 : 1) * HALF / 2; if (world.biomeAt(drg.fs) === 'city' || world.biomeAt(drg.fs) === 'bridge') drg.fireAt = -1; }
+  if (drg.fireAt > 0 && drg.plan && el > drg.fireAt - 2.2 && el < drg.fireAt + 3.4) {
+    low = true; T.frame(drg.fs - 24, f3); drg.tp.copy(f3.pos).addScaledVector(f3.right, drg.fx * 0.6); drg.tp.y += 13;
+    if (el > drg.fireAt && drg.fire <= 0 && drg.burn <= 0 && el < drg.fireAt + 0.5) { drg.fire = 2.8; drg.burn = 7; if (playing) banner('RỒNG PHUN LỬA - NÉ SANG BÊN!', 'bad', 1.6); audio.tone(70, 40, 1.4, 0.6, 'sawtooth'); }
+  } else { T.frame(p.s + 95 + 50 * Math.sin(u * 3.1 + drg.ph), f3); drg.tp.copy(f3.pos).addScaledVector(f3.right, drg.side * 55 * Math.cos(u * 6.3 + drg.ph)); drg.tp.y += 24 + 8 * Math.sin(u * 9 + drg.ph); }
+  if (drg.first) { drg.pos.copy(drg.tp); drg.first = false; }
+  drg.d.copy(drg.tp).sub(drg.pos); drg.pos.addScaledVector(drg.d, 1 - Math.exp(-(low ? 1.6 : 1.1) * dt));
+  /* nose along the way it is going; down at the road while it breathes fire */
+  if (drg.fire > 0) { T.frame(drg.fs, f3); drg.d.copy(f3.pos).sub(drg.pos); }
+  if (drg.d.lengthSq() > 0.01) { drg.m.lookAt(drg.d.set(drg.pos.x + drg.d.x, drg.pos.y + drg.d.y * (drg.fire > 0 ? 1 : 0.25), drg.pos.z + drg.d.z), drg.pos, drg.up); drg.q.setFromRotationMatrix(drg.m); drg.g.quaternion.slerp(drg.q, 1 - Math.exp(-3 * dt)); }
+  drg.g.position.copy(drg.pos); drg.g.scale.setScalar(clamp(Math.min(el * 2.5, drg.life * 2.5), 0.02, 1)); if (drg.mixer) drg.mixer.update(dt);
+  if (drg.fire > 0) {
+    /* the jet: sparks strung from its head down to the road */
+    drg.fire -= dt; T.frame(drg.fs, f3);
+    for (let i = 0; i < 6; i++) { const k = Math.random(); bv.copy(drg.pos).lerp(f3.pos, k); bv.addScaledVector(f3.right, drg.fx * k + rand(-1, 1) * (1 + 3 * k)); sparks(bv, 2, k < 0.5 ? 0xffe070 : 0xff6a00, 5, 0.45, 1, { x: 0, z: 0 }); }
+  }
+  if (drg.life <= 0) { drg.on = false; drg.g.visible = false; drg.t = wild ? rand(4, 9) : rand(25, 60); }
+}
 /* buffalo: the uploaded animated model, cloned for each of the three animals of a stampede */
 let BUF = null;
 function dressCow(q) {
-  if (!BUF || q.rig) return; for (const ch of q.o.grp.children) ch.visible = false;
+  if (!BUF || q.rig || q.beast) return; for (const ch of q.o.grp.children) ch.visible = false;
   const o = SkeletonUtils.clone(BUF.scene); o.scale.multiplyScalar(BUF.k); o.position.y -= BUF.y0 * BUF.k; o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = !TOUCH; } });
-  const h = new THREE.Group(); h.add(o); h.rotation.y = BUF.yaw; const mixer = new THREE.AnimationMixer(o); mixer.clipAction(BUF.run).play(); q.rig = { h, mixer }; q.o.grp.add(h);
+  const h = new THREE.Group(); h.add(o); h.rotation.y = BUF.yaw; const mixer = new THREE.AnimationMixer(o), aM = mixer.clipAction(BUF.run); aM.play(); q.rig = { h, mixer, aM, cur: aM }; q.o.grp.add(h);
 }
 GL.load('a_buf.json', (g) => {
   const sc = g.scene; sc.updateMatrixWorld(true); const box = new THREE.Box3(); sc.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
@@ -1767,7 +1914,7 @@ function updateCars(dt) {
       else if (playing && c.dir > 0 && !c.drunk) { const d = c.s - p.s; if (d > 25 && d < 150 && world.biomeAt(c.s) === 'city') { c.evT = (c.evT ?? rand(8, 30)) - dt; if (c.evT <= 0) { c.evT = rand(14, 40); if (Math.random() < 0.4) c.stopT = rand(2.2, 4); } } }
       if (c.drunk) { tx = clamp(c.lane + Math.sin(raceTime * 0.85 + c.ph) * 2.5 + Math.sin(raceTime * 0.33 + c.ph * 2) * 1.7, -HALF + 1.2, HALF - 1.2); vT *= 0.9 + 0.35 * Math.sin(raceTime * 0.5 + c.ph); const d = (c.s - p.s); if (playing && !c.warned && d > 0 && d < 75) { c.warned = true; banner('XE CHẠY ẨU PHÍA TRƯỚC!', 'bad', 1.1); audio.horn(); } }
     }
-    for (const q of cows) if (q.on) { const d = (q.s - c.s) * c.dir; if (d > 0 && d < c.halfLen + 22 && Math.abs(q.x - c.x) < 2.6) { vT = Math.min(vT, 8); tx = clamp(q.x + (c.x >= q.x ? 1 : -1) * 3.2, -HALF + 1.2, HALF - 1.2); } } // traffic eases round the tiger
+    for (const q of cows) if (q.on) { const d = (q.s - c.s) * c.dir; if (d > 0 && d < c.halfLen + 22 && Math.abs(q.x - c.x) < (q.hl || 0) + 2.6) { vT = Math.min(vT, q.hl > 5 ? 0 : 8); tx = clamp(q.x + (c.x >= q.x ? 1 : -1) * ((q.hl || 0) + 3.2), -HALF + 1.2, HALF - 1.2); } } // traffic eases round the tiger
     for (const q of movers) if (q.on && q.dir === c.dir) { const d = (q.s - c.s) * c.dir; if (d > -c.halfLen - 2 && d < c.halfLen + 14 && Math.abs(q.x - c.x) < c.halfW + 0.9) { tx -= c.dir * 0.9; if (d > 0 && d < c.halfLen + 4 && Math.abs(q.x - c.x) < c.halfW + 0.35) vT = Math.min(vT, q.v); } }
     c.braking = vT < c.v - 1.5;
     for (const z of world.zones) { const a = T.wrap(z.s0 - sm) * c.dir, b = T.wrap(z.s1 - sm) * c.dir, near = Math.min(a, b), far = Math.max(a, b); if (near < 55 && far > -8 && Math.abs(c.lane - z.xc) < 2.6) tx = c.dir * 1.7; }
@@ -1934,18 +2081,21 @@ function updateCrossers(dt) {
   }
   if (playing) {
     cowT -= dt;
-    if (cowT <= 0) {
+    if (cowT <= 0 && !map.wild) {
       /* countryside only: now and then two or three buffalo break loose and run wild on the road */
-      cowT = rand(20, 44); const s0 = p.s + rand(170, 260);
-      if (world.biomeAt(s0) === 'rural' && !(T.OPEN && s0 > T.LENGTH - 150) && !inZone(s0, 0, 30) && !cows.some((e) => e.on)) {
+      cowT = map.wild ? rand(9, 20) : rand(20, 44); const s0 = p.s + rand(170, 260);
+      if (world.biomeAt(s0) === 'rural' && !(T.OPEN && s0 > T.LENGTH - 150) && !inZone(s0, 0, 30) && !cows.some((e) => e.on && !e.beast)) {
         const n = Math.random() < 0.5 ? 2 : 3, sd = Math.random() < 0.5 ? 1 : -1;
         for (let i = 0; i < n; i++) { const q = cows[i]; Object.assign(q, { on: true, s: s0 + i * rand(4, 8), x: sd * (HALF + 2 + i * 1.6), vs: 0, vx: 0, yaw: 0, stun: 0, life: rand(22, 34), wt: 0, tx: rand(-HALF + 1, HALF - 1), tv: rand(-6, 6) }); dressCow(q); q.o.grp.visible = true; }
         banner('TRÂU ĐIÊN CHẠY LOẠN!', 'bad', 1.4); audio.tone(90, 60, 0.7, 0.5, 'sawtooth');
       }
     }
   }
+  if (map.wild) wildStep(dt, playing);
+  dragonStep(dt, playing);
   for (const q of cows) {
     if (!q.on) continue;
+    if (q.beast || map.wild) continue;
     const ds = T.OPEN ? q.s - p.s : T.wrap(q.s - p.s), dx = q.x - p.x; q.life -= dt;
     let ws = 0, wx = 0;
     if (q.stun > 0) q.stun -= dt;
@@ -2177,7 +2327,7 @@ function present(dt) {
   { const pm = ((player.s % T.LENGTH) + T.LENGTH) % T.LENGTH;
     for (const cr of world.crosses) { const d = T.wrap(cr.s - pm); if (d < -30 || d > 260) continue; const red = redLight(cr); for (const sg of [1, -1]) { T.frame(cr.s - sg * 6.45, f1); glow(f1.pos.x + f1.right.x * sg * (RH + 0.55), red ? 4.4 : 3.8, f1.pos.z + f1.right.z * sg * (RH + 0.55), red ? 2.2 : 0.1, red ? 0.1 : 1.8, red ? 0.08 : 0.4); } } }
   for (const q of movers) if (q.on) { T.frame(q.s, f1); q.mesh.position.copy(f1.pos).addScaledVector(f1.right, q.x); q.mesh.rotation.set(0, -f1.h + (q.dir < 0 ? Math.PI : 0), q.lean, 'YXZ'); if (q.down > 0) q.mesh.position.y += 0.12; addBlob(q.mesh.position, -f1.h, 0.9, 2.0); if (night && !q.down) glow(q.mesh.position.x - f1.fwd.x * 0.8 * q.dir, 0.65, q.mesh.position.z - f1.fwd.z * 0.8 * q.dir, 0.5, 0.03, 0.02); }
-  for (const q of cows) if (q.on) { T.frame(q.s, f1); q.o.grp.position.copy(f1.pos).addScaledVector(f1.right, q.x); q.o.grp.position.y = f1.pos.y; q.o.grp.rotation.y = -f1.h + (q.yaw || 0); addBlob(q.o.grp.position, -f1.h, 1.5, 2.2); }
+  for (const q of cows) if (q.on) { T.frame(q.s, f1); q.o.grp.position.copy(f1.pos).addScaledVector(f1.right, q.x); q.o.grp.position.y = f1.pos.y + (q.hop || 0); q.o.grp.rotation.y = -f1.h + (q.yaw || 0); addBlob(q.o.grp.position, -f1.h, 1.5, 2.2); }
   renderBackup();
   if (!cop.on) copPool.visible = false;
   if (cop.on) {
@@ -2559,7 +2709,7 @@ const applyLang = () => { setLang(save.lang); document.documentElement.lang = sa
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
 setInterval(() => { const b = $('btnCheat'); if (b) b.hidden = !(state === 'menu' || state === 'paused') || !$('ovShop').hidden || !$('ovRec').hidden; }, 300); // the test button shows on the menu and the pause screen only
 setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v64 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v69 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });
@@ -2641,7 +2791,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, setMap, begin, run, position, step, stops: () => world._stopList,
+    manual: (m) => { manual = m; }, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
@@ -2650,7 +2800,9 @@ if (DEBUG) {
 {
   const el = $('cheat'), inp = $('cheatIn'), logEl = $('cheatLog'); let paused = false;
   const say = (t, ok = true) => { const d = document.createElement('div'); d.textContent = t; d.className = ok ? 'ok' : 'err'; logEl.appendChild(d); logEl.scrollTop = 1e6; };
-  const ghostOn = () => player.bike.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.opacity = 0.28; o.material.depthWrite = false; if (o.material.emissive) { o.material.emissive.set(0x3aa0ff); o.material.emissiveIntensity = 0.6; } } });
+  /* a cloned material loses the live colour objects its tint shader reads (they are flattened to numbers), which blacked the whole frame: carry them and the shader hook over by hand */
+  const ghostMat = (old) => { if (!old || old.userData.ghost) return old; const m = old.clone(); m.userData = Object.assign({}, old.userData, { ghost: true }); m.onBeforeCompile = old.onBeforeCompile; m.customProgramCacheKey = old.customProgramCacheKey; m.transparent = true; m.opacity = 0.28; m.depthWrite = false; if (m.emissive) { m.emissive.set(0x3aa0ff); m.emissiveIntensity = 0.6; } return m; };
+  const ghostOn = () => { for (const root of [player.bike.root, runner && runner.grp]) if (root) root.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(ghostMat) : ghostMat(o.material); }); };
   window.__ghostOn = ghostOn;
   const setGhost = (on) => { cheat.ghost = on; if (on) ghostOn(); else { applyPaint(); player.invuln = 0; } };
   const pend = []; // what to announce on screen once the console is closed
