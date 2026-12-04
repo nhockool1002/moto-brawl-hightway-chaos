@@ -1,0 +1,20 @@
+{
+  "name": "moto-brawl-3d",
+  "version": "1.0.0",
+  "description": "MOTO BRAWL 3D - three.js street racing brawler",
+  "scripts": {
+    "build": "sh build.sh",
+    "serve": "python3 -m http.server 5188 --directory dist"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.184.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "pngjs": "^7.0.0"
+  }
+}
