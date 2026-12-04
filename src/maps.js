@@ -48,6 +48,7 @@ export const SUPPLIES = [
   { id: 'nos', ic: '⚡', name: 'Bình nitro phụ', desc: 'Khi cạn nitro, tự nạp đầy lại một lần', price: 200 },
   { id: 'shield', ic: '◈', name: 'Khiên chống té', desc: 'Cứu bạn khỏi cú té đầu tiên trong cuộc đua', price: 300 },
   { id: 'sayain', ic: '✦', name: 'Sayain', desc: 'Bấm V / F hoặc nút ✦: hào quang bùng nổ, vượt 400 km/h trong 10 giây · mỗi lần bấm tốn 1 cái, dùng bao nhiêu lần tuỳ số đang có', price: 1200, manual: true },
+  { id: 'dash', ic: '»', name: 'Siêu tốc', desc: 'Khi đang chạy bộ nhặt xe, bấm SHIFT / nút Nitro: lướt một đoạn dài như tia chớp, xuyên qua xe cộ · mỗi lần tốn 1 cái, hồi 3 giây', price: 400, manual: true },
   { id: 'snack', ic: '♨', name: 'Cơm hộp mang theo', desc: 'Chế độ phượt: khi kiệt sức, tự hồi đầy thể lực', price: 150 },
 ];
 // Riders the player can buy and ride as. Every one shares the same skeleton, so each is seated by its own bone lengths.

@@ -1299,15 +1299,21 @@ function updateOffBike(dt) {
       if (p.rvy < -5) { p.rvy *= -0.3; trauma = Math.max(trauma, 0.4); audio.hurt(); } else p.rvy = 0;
       p.ry = 0; const dec = 17 * dt; p.rvs = Math.abs(p.rvs) <= dec ? 0 : p.rvs - Math.sign(p.rvs) * dec; p.rvx = damp(p.rvx, 0, 5, dt);
       p.tum = damp(p.tum, Math.round(p.tum / (Math.PI * 2)) * Math.PI * 2 - Math.PI / 2, 8, dt);
-      if (Math.abs(p.rvs) < 0.3 && p.rvy === 0) { p.rest = (p.rest || 0) + dt; if (p.rest > 0.55) { p.mode = 'run'; p.rest = 0; p.modeT = 0; p.face = Math.atan2(p.bx - p.x, p.bs - p.s); banner('CHẠY LẠI DỰNG XE!', '', 1.2); } }
+      if (Math.abs(p.rvs) < 0.3 && p.rvy === 0) { p.rest = (p.rest || 0) + dt; if (p.rest > 0.55) { p.mode = 'run'; p.rest = 0; p.modeT = 0; p.face = Math.atan2(p.bx - p.x, p.bs - p.s); banner(save.items.dash > 0 ? 'CHẠY LẠI DỰNG XE!  SHIFT: SIÊU TỐC ×' + save.items.dash : 'CHẠY LẠI DỰNG XE!', '', 1.4); } }
     } else p.tum += dt * (4 + Math.abs(p.rvs) * 0.25);
   } else if (p.mode === 'run') {
-    const ds = p.bs - p.s, dx = p.bx - p.x, sp = 8.2;
-    p.runDir = ds >= 0 ? 1 : -1;
-    const d = Math.hypot(ds, dx); if (d > 0.3) p.face = Math.atan2(dx, ds);
-    if (d > 1.0 || Math.abs(p.bv) > 0.5) { const k = Math.min(1, sp * dt / Math.max(d, 0.01)); p.s += ds * k; p.x += dx * k; p.runPh += dt * 15; }
-    else { p.mode = 'lift'; p.modeT = 0; audio.click(); }
-    footBlock(); footHit(dt);
+    // on foot the rider is steered with the arrows / WASD; with no key held he heads for the bike by himself
+    const ds = p.bs - p.s, dx = p.bx - p.x, d = Math.hypot(ds, dx); let sp = 8.2;
+    const ix = (key.right ? 1 : 0) - (key.left ? 1 : 0), iz = (key.up ? 1 : 0) - (key.down ? 1 : 0), manual = ix !== 0 || iz !== 0;
+    let mx = d > 1e-3 ? dx / d : 0, mz = d > 1e-3 ? ds / d : 1; if (manual) { const n = Math.hypot(ix, iz); mx = ix / n; mz = iz / n; }
+    // "Siêu tốc": a long burst of speed, one charge a go, three seconds between goes
+    p.dashCd = Math.max(0, (p.dashCd || 0) - dt);
+    if (key.nitro && !p.dashKey && p.dashCd <= 0 && !(p.dashT > 0)) { if (save.items.dash > 0) { save.items.dash--; persist(); p.dashT = 0.45; p.dashCd = 3; p.dashX = mx; p.dashZ = mz; p.footSafe = 0.8; banner('SIÊU TỐC!  CÒN ' + save.items.dash, 'good', 0.8); flash(); fovKick = 8; if (audio.nitroOn) audio.nitroOn(); } else banner('HẾT SIÊU TỐC - MUA Ở CỬA HÀNG › PHỤ KIỆN', '', 1.2); }
+    p.dashKey = key.nitro; const dashing = p.dashT > 0;
+    if (dashing) { p.dashT -= dt; sp = 44; mx = p.dashX; mz = p.dashZ; sparkAt(p.s, p.x, 0.9, 3, 0xffe066, 4, 0.35); sparkAt(p.s, p.x, 0.5, 2, 0x66d0ff, 3, 0.3); }
+    if (manual || dashing || d > 1.0 || Math.abs(p.bv) > 0.5) { const step = manual || dashing ? sp * dt : Math.min(sp * dt, d); p.s += mz * step; p.x = clamp(p.x + mx * step, -HALF - 1.5, HALF + 1.5); p.runPh += dt * (dashing ? 30 : 15); p.face = Math.atan2(mx, mz); p.runDir = mz >= 0 ? 1 : -1; }
+    if (!dashing && Math.hypot(p.bs - p.s, p.bx - p.x) <= 1.1 && Math.abs(p.bv) <= 0.5) { p.mode = 'lift'; p.modeT = 0; audio.click(); }
+    if (!dashing) footBlock(); footHit(dt);
   } else if (p.mode === 'lift') {
     footHit(dt); if (p.mode !== 'lift') return;
     p.blean = damp(p.blean, 0, 4.5, dt); p.byaw = damp(p.byaw, Math.round(p.byaw / (Math.PI * 2)) * Math.PI * 2, 6, dt);
@@ -2429,7 +2435,7 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v55 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone - asFail) + '/' + asAll + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v56 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone - asFail) + '/' + asAll + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });

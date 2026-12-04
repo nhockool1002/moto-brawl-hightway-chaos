@@ -1,6 +1,6 @@
 # MOTO BRAWL 3D — Tài liệu kỹ thuật
 
-Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v55**.
+Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v56**.
 
 ## 1. Tổng quan
 
@@ -159,11 +159,13 @@ Mở bảng nhập bằng `F2` hoặc phím `` ` ``. Ví dụ: `MAALLMAP` (mở 
 | ↑ / W, ↓ / S | ga, phanh |
 | `/` hoặc J | đấm / vũ khí |
 | Space hoặc X | đá |
-| Shift / N | nitro |
+| Shift / N | nitro; khi đang chạy bộ: vật phẩm Siêu tốc |
 | C / Q | bốc đầu |
 | V / F | Sayain |
 | K (giữ) | góc nhìn ngang |
 | Esc / P | tạm dừng |
+
+Khi đang chạy bộ nhặt xe, các phím lái (mũi tên / WASD) điều khiển nhân vật; không bấm gì thì nhân vật tự chạy về phía xe.
 
 ## 12. Kiểm thử
 
