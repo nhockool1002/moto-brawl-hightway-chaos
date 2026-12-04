@@ -50,7 +50,21 @@ let asFail = 0;
 // Two classes of model. The first few (the player's bike and rider, the rivals, one vehicle of each kind) hold the loading screen. Everything else is "background": queued, fetched two at a time once the menu is up, and simply appears in the world when it lands.
 let bgAll = 0, bgDone = 0, bgLive = 0, bgOpen = false; const bgQ = [];
 // background order: lowest number first — police and people, then vehicles, the heaviest files last
-function bgPump() { while (bgOpen && bgLive < 2 && bgQ.length) { bgLive++; let bi = 0; for (let i = 1; i < bgQ.length; i++) if (bgQ[i].pr < bgQ[bi].pr) bi = i; const t = bgQ.splice(bi, 1)[0]; glRun(t.url, t.ok, t.bad, () => { bgLive--; bgDone++; bgPump(); }); } }
+/* Unpacking a model blocks the page for a moment, which shows as a hitch in the middle of a race.
+   So the queue runs freely on the menu, pause and result screens, and during a race only the few models the race is missing
+   (police, people) come in, one at a time with a long gap; phones wait longer than computers. */
+let bgLast = 0;
+function bgPump() {
+  while (bgOpen && bgQ.length) {
+    const racing = state === 'play' || state === 'countdown';
+    if (bgLive >= (racing ? 1 : 2)) return;
+    let bi = 0; for (let i = 1; i < bgQ.length; i++) if (bgQ[i].pr < bgQ[bi].pr) bi = i;
+    if (racing && (bgQ[bi].pr > (TOUCH ? 2 : 4) || performance.now() - bgLast < (TOUCH ? 9000 : 2500))) return;
+    bgLive++; const t = bgQ.splice(bi, 1)[0];
+    glRun(t.url, t.ok, t.bad, () => { bgLive--; bgDone++; bgLast = performance.now(); bgPump(); });
+  }
+}
+setInterval(bgPump, 1200);
 function bgStart() { if (bgOpen) return; bgOpen = true; bgPump(); }
 function glRun(url, ok, bad, fin, lite) {
   // Models ship as small script files that hand over their data, because a script tag is the one kind of request every host of this page allows.
@@ -263,7 +277,7 @@ const audio = {
 // Accounts are local to this browser until a server exists: each has its own save, and a guest keeps the original one.
 const USER = (() => { try { return localStorage.getItem('motobrawl.user') || ''; } catch (e) { return ''; } })();
 const SAVE_KEY = USER ? 'motobrawl.v2:u:' + USER : 'motobrawl.v2';
-const save = { lang: 'vi', cupId: 'dong', cup: null, cups: {}, laps: {}, dash: 'gp', dashes: { gp: true }, perf: false, tutDone: false, route: 'dalat', tourBy: {}, badges: {}, gear: {}, items: {}, rec: {}, stats: { ko: 0, wheelie: 0, races: 0, wins: 0, escapes: 0, km: 0 }, grudge: {}, boss: {}, touch: { scale: 1, pos: {}, tilt: false }, unlockAll: false, mode: 'race', style: 'm_moped', bikes: { sport: true }, tod: 'auto', wx: 'auto', gfx: 'hd', coins: 0, owned: { fist: true }, equip: 'fist', armor: 0, engine: 0, tires: 0, nitro: 0, paints: { red: true }, paint: 'red', best: {}, racers: 10, map: MAPS[0].id };
+const save = { lang: 'vi', cupId: 'dong', cup: null, cups: {}, laps: {}, dash: 'gp', dashes: { gp: true }, perf: false, tutDone: false, route: 'dalat', tourBy: {}, badges: {}, gear: {}, items: {}, rec: {}, stats: { ko: 0, wheelie: 0, races: 0, wins: 0, escapes: 0, km: 0 }, grudge: {}, boss: {}, touch: { scale: 0.85, pos: {}, tilt: false }, unlockAll: false, mode: 'race', style: 'm_moped', bikes: { sport: true }, tod: 'auto', wx: 'auto', gfx: 'hd', coins: 0, owned: { fist: true }, equip: 'fist', armor: 0, engine: 0, tires: 0, nitro: 0, paints: { red: true }, paint: 'red', best: {}, racers: 10, map: MAPS[0].id };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
 save.suits = save.suits || {}; save.suit = save.suit || 'stock'; save.chars = save.chars || {}; save.char = CHARS.some((q) => q.id === save.char) ? save.char : 'marine'; save.items = save.items || {}; if (save.gear && save.gear.sayain) { save.items.sayain = Math.max(save.items.sayain | 0, 3); delete save.gear.sayain; } // Sayain used to be bought once: old owners get three charges
 // Everyone now starts on the 50cc; the scooter and dirt bike left the shop, so their price is handed back and a rider still on a removed or unbought bike moves to the starter.
@@ -1318,8 +1332,9 @@ function updateOffBike(dt) {
     let mx = d > 1e-3 ? dx / d : 0, mz = d > 1e-3 ? ds / d : 1; if (manual) { const n = Math.hypot(ix, iz); mx = ix / n; mz = iz / n; }
     // "Siêu tốc": a long burst of speed, one charge a go, three seconds between goes
     p.dashCd = Math.max(0, (p.dashCd || 0) - dt);
-    if (key.nitro && !p.dashKey && p.dashCd <= 0 && !(p.dashT > 0)) { if (save.items.dash > 0) { save.items.dash--; persist(); p.dashT = 0.45; p.dashCd = 3; p.dashX = mx; p.dashZ = mz; p.footSafe = 0.8; banner('SIÊU TỐC!  CÒN ' + save.items.dash, 'good', 0.8); flash(); fovKick = 8; if (audio.nitroOn) audio.nitroOn(); } else banner('HẾT SIÊU TỐC - MUA Ở CỬA HÀNG › PHỤ KIỆN', '', 1.2); }
-    p.dashKey = key.nitro; const dashing = p.dashT > 0;
+    const dk = key.nitro || dashQ; dashQ = false;
+    if (dk && !p.dashKey && p.dashCd <= 0 && !(p.dashT > 0)) { if (save.items.dash > 0) { save.items.dash--; persist(); p.dashT = 0.45; p.dashCd = 3; p.dashX = mx; p.dashZ = mz; p.footSafe = 0.8; banner('SIÊU TỐC!  CÒN ' + save.items.dash, 'good', 0.8); flash(); fovKick = 8; if (audio.nitroOn) audio.nitroOn(); } else banner('HẾT SIÊU TỐC - MUA Ở CỬA HÀNG › PHỤ KIỆN', '', 1.2); }
+    p.dashKey = dk; const dashing = p.dashT > 0;
     if (dashing) { p.dashT -= dt; sp = 44; mx = p.dashX; mz = p.dashZ; sparkAt(p.s, p.x, 0.9, 3, 0xffe066, 4, 0.35); sparkAt(p.s, p.x, 0.5, 2, 0x66d0ff, 3, 0.3); }
     if (manual || dashing || d > 1.0 || Math.abs(p.bv) > 0.5) { const step = manual || dashing ? sp * dt : Math.min(sp * dt, d); p.s += mz * step; p.x = clamp(p.x + mx * step, -HALF - 1.5, HALF + 1.5); p.runPh += dt * (dashing ? 30 : 15); p.face = Math.atan2(mx, mz); p.runDir = mz >= 0 ? 1 : -1; }
     if (!dashing && Math.hypot(p.bs - p.s, p.bx - p.x) <= 1.1 && Math.abs(p.bv) <= 0.5) { p.mode = 'lift'; p.modeT = 0; audio.click(); }
@@ -1336,13 +1351,18 @@ function jumpStep(dt) {
   for (let j = 0; j < NC; j++) {
     const c = cars[j]; if (!c.ramp || !c.on) continue; const rel = p.s - c.s;
     if (!c.told && rel > -150 && rel < -30 && state === 'play') { c.told = true; banner('XE THANG PHÍA TRƯỚC - LEO THANG ĐỂ BAY QUA!', '', 1.8); }
-    if (Math.abs(p.x - c.x) > 0.95 || p.v - c.v < RAMP.VMIN && p.jy < 0.3) continue; // too slow to climb: it is just a lorry in the way
-    if (rel > RAMP.R0 && rel <= RAMP.RT) { floor = RAMP.H * (rel - RAMP.R0) / (RAMP.RT - RAMP.R0); slope = RAMP.H / (RAMP.RT - RAMP.R0); on = c; }
+    const fast = p.v - c.v >= RAMP.VMIN, adx = Math.abs(p.x - c.x);
+    /* lining up: a bike coming up behind fast enough is eased onto the steps, and once it is on them it is held to the middle */
+    if (p.mode === 'ride' && fast && rel > -16 && rel < RAMP.RT && adx < 1.9 && (rel > RAMP.R0 || !(key.left || key.right))) { const k = rel > RAMP.R0 ? 5 : 2.2 * (1 - Math.max(0, -rel - 4) / 12); p.x = damp(p.x, c.x, k, dt); p.xv = damp(p.xv, 0, k, dt); }
+    if (Math.abs(p.x - c.x) > (p.rampC === c ? 1.45 : 1.3) || !fast && p.jy < 0.3) continue;
+    if (rel > RAMP.R0 && rel <= RAMP.RT) { const u = (rel - RAMP.R0) / (RAMP.RT - RAMP.R0), e = 0.22;
+      /* the foot of the steps is rounded off so the front wheel rolls up rather than snapping to the slope */
+      const f = u < e ? u * u / (2 * e) : u - e / 2, df = u < e ? u / e : 1, n = 1 - e / 2; floor = RAMP.H * f / n; slope = RAMP.H * df / n / (RAMP.RT - RAMP.R0); on = c; }
     else if (rel > RAMP.RT && rel < RAMP.HL) { floor = RAMP.H; on = c; }
   }
   const vrel = on ? p.v - on.v : 0, surfV = Math.min(RAMP.VYMAX, slope * Math.max(0, vrel) * 0.42);
   p.jy = p.jy || 0; p.jvy = p.jvy || 0; p.air = p.air || 0; p.jTop = p.jTop || 0;
-  if (on && floor - p.jy > 0.6) { on = null; floor = 0; slope = 0; } // came at it from the side: no way up from here
+  if (on && floor - p.jy > 0.9) { on = null; floor = 0; slope = 0; } // came at it from the side: no way up from here
   p.rampC = on;
   if (p.jy > floor + 0.03 || p.jvy > surfV + 0.5) {
     p.jvy -= 17 * dt; p.jy += p.jvy * dt; p.air += dt; if (p.jy > p.jTop) p.jTop = p.jy;
@@ -1351,12 +1371,12 @@ function jumpStep(dt) {
       if (far > 0.25) {
         trauma = Math.max(trauma, clamp(hit / 14, 0.3, 1)); sparkAt(p.s, p.x, 0.1, 16, 0xffd090, 6, 0.4, p.v * 0.6); audio.scrape(); if (navigator.vibrate) navigator.vibrate(50);
         if (hit > 15) { hurtBike(4 + (hit - 15) * 1.2); p.wob = 1.2; banner('TIẾP ĐẤT QUÁ MẠNH!', 'bad', 0.9); }
-        if (floor === 0 && far > 0.45) { const n = Math.round(4 + far * 6); p.stunt += n; p.nitro = Math.min(1, p.nitro + 0.3); banner('BAY QUA XE THANG!  ' + (p.jTop || 0).toFixed(1) + ' M  +' + n * 3, 'good', 1.4); audio.coin(); }
+        if (floor === 0 && far > 0.45) { p.invuln = Math.max(p.invuln, 0.9); p.xv *= 0.4; const n = Math.round(4 + far * 6); p.stunt += n; p.nitro = Math.min(1, p.nitro + 0.3); banner('BAY QUA XE THANG!  ' + (p.jTop || 0).toFixed(1) + ' M  +' + n * 3, 'good', 1.4); audio.coin(); }
       }
       p.jTop = 0;
     }
   } else { if (slope > 0 && p.jy === 0 && floor > 0) p.jTop = 0; p.jy = floor; p.jvy = surfV; p.air = 0; }
-  p.jp = damp(p.jp || 0, p.air > 0 ? clamp(0.2 + p.jvy * 0.03, -0.1, 0.5) : Math.atan(slope), p.air > 0 ? 5 : 12, dt); // in the air the nose stays up and only levels out for the landing, rear wheel first
+  p.jp = damp(p.jp || 0, p.air > 0 ? clamp(0.1 + Math.atan2(p.jvy, 16) * 0.85, -0.22, 0.55) : Math.atan(slope), p.air > 0 ? 4 : 9, dt); // in the air the nose stays up and only levels out for the landing, rear wheel first
 }
 // is the bike in (or at the mouth of) a side street?
 function alleyAt(s, x) { if (Math.abs(x) < HALF - 0.5 || T.OPEN) return null; const sd = Math.sign(x); for (const cr of world.crosses) if (Math.abs(T.wrap(s - cr.s)) < world.alleyHalf + (Math.abs(x) > HALF + 1.2 ? 2 : -0.6) && cr.sides.includes(sd)) return cr; return null; }
@@ -1462,6 +1482,8 @@ function updateCheerers(t, near) {
 let cheerDone = false;
 /* fireworks over the finish */
 let fwT = 0, fwNext = 0, camHd = 0;
+let dashQ = false;
+for (const ev of ['pointerdown', 'touchstart']) $('btnDash').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dashQ = true; }, { passive: false });
 for (const ev of ['pointerdown', 'click', 'touchstart']) $('btnSay').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); sayQ = true; }, { passive: false });
 /* Sayain: a golden aura round rider and bike */
 const aura = (() => {
@@ -1475,6 +1497,7 @@ function renderAura(t) {
   const p = player, real = p.say > 0 && p.mode === 'ride' && state === 'play', warm = state === 'countdown' && warmT > 0 && warmT < 1.5 && save.items.sayain > 0, on = real || warm;
   if (on !== aura.on) { aura.on = on; aura.g.visible = on; for (const m of [p.bike.glossM, p.bike.matteM]) if (m && m.emissive) { m.emissive.setHex(on ? 0xff8a00 : 0x000000); m.emissiveIntensity = on ? 0.3 : 0; } }
   document.body.classList.toggle('say', real);
+  { const b = $('btnDash'), show = TOUCH && state === 'play' && p.mode === 'run', tx = '»' + (save.items.dash | 0); if (b.hidden === show) b.hidden = !show; if (show) { if (b.textContent !== tx) b.textContent = tx; b.classList.toggle('cd', p.dashCd > 0 || !(save.items.dash > 0)); } }
   { const b = $('btnSay'), show = state === 'play' && (save.items.sayain > 0 || real); if (b.hidden === show) b.hidden = !show; if (show) { b.classList.toggle('on', on); const tx = real ? String(Math.ceil(p.say)) : '✦' + (save.items.sayain | 0); if (b.textContent !== tx) b.textContent = tx; } }
   if (!on) return;
   T.frame(p.s, f3); const c = v3a.copy(f3.pos).addScaledVector(f3.right, p.x); c.y += p.jy || 0; const k = 0.9 + 0.1 * Math.sin(t * 31), fade = real ? clamp(p.say / 0.6, 0, 1) : clamp(Math.min(warmT, 1.5 - warmT) / 0.3, 0, 1);
@@ -1712,7 +1735,7 @@ function updateCars(dt) {
     if (!c.turn) { c.v = damp(c.v, vT, vT < c.v ? 2.6 : 0.8, dt); c.x = damp(c.x, tx, c.drunk ? 0.9 : 1.3, dt); c.s += c.dir * c.v * dt; }
     const ds = c.s - p.s, dx = c.x - p.x;
     if (playing) {
-      if (p.mode === 'ride' && p.invuln <= 0 && Math.abs(ds) < c.halfLen + 0.85 && Math.abs(dx) < c.halfW + 0.36 && c !== p.rampC && (p.jy || 0) < (c.ramp ? 5 : (c.top || 1.5) + 0.1)) {
+      if (p.mode === 'ride' && p.invuln <= 0 && Math.abs(ds) < c.halfLen + 0.85 && Math.abs(dx) < c.halfW + 0.36 && c !== p.rampC && (p.jy || 0) < (c.ramp ? 0.7 : (c.top || 1.5) + 0.1)) {
         const away = dx <= 0 ? 1 : -1, dv = Math.abs(p.v * Math.cos(p.hd || 0) - c.v * c.dir), big = c.type === 'bus' || c.type === 'truck';
         const alongside = Math.abs(ds) < c.halfLen - 0.25;
         if (alongside) {
@@ -1860,7 +1883,7 @@ function updateCrossers(dt) {
   const p = player, playing = state === 'play';
   if (playing) {
     pedT -= dt; dogT -= dt;
-    if (map.ped > 0 && pedT <= 0) { pedT = map.ped * rand(0.6, 1.4); const q = peds.find((e) => !e.on), s = q && crossSpot(); if (s != null) { const n = 1; q.on = true; q.s = s; q.dir = Math.random() < 0.5 ? 1 : -1; q.jog = false; q.x = -q.dir * (RH + 0.7); q.v = rand(1.5, 2.3); q.stun = 0; q.ph = Math.random() * 6; dressPed(q); q.o.grp.visible = true; void n; } }
+    if (map.ped > 0 && pedT <= 0) { pedT = map.ped * rand(0.6, 1.4); const q = peds.find((e) => !e.on), s = q && crossSpot(); if (s != null) { const n = 1; q.on = true; q.s = s; q.dir = Math.random() < 0.5 ? 1 : -1; q.jog = false; q.fall = 0; q.x = -q.dir * (RH + 0.7); q.v = rand(1.5, 2.3); q.stun = 0; q.ph = Math.random() * 6; dressPed(q); q.o.grp.visible = true; void n; } }
     if (map.dog > 0 && dogT <= 0) { dogT = map.dog * rand(0.6, 1.4); const q = dogs.find((e) => !e.on), s = q && crossSpot(); if (s != null) { q.on = true; q.s = s + rand(-20, 20); q.dir = Math.random() < 0.5 ? 1 : -1; q.x = -q.dir * (RH + 0.7); q.v = rand(4.5, 6.5); q.ph = 0; q.o.grp.visible = true; } }
   }
   if (playing) {
@@ -1882,15 +1905,16 @@ function updateCrossers(dt) {
   jogT -= dt; if (playing && jogT <= 0) { jogT = rand(7, 15); const q = peds.filter((e) => e.on && e.jog).length < 3 ? peds.find((e) => !e.on) : null, s0 = p.s + rand(140, 300); if (q && !(T.OPEN && s0 > T.LENGTH - 80) && world.biomeAt(s0) !== 'pass') { const sd = Math.random() < 0.5 ? 1 : -1; Object.assign(q, { on: true, jog: true, fall: 0, crossing: false, s: s0, x: sd * (RH - 0.9), dir: -sd, js: (Math.random() < 0.6 ? 1 : -1) * rand(3, 3.8), v: 3.4, stun: 0, ph: 0, ct: rand(3, 9) }); dressPed(q); q.run = true; q.v = 3.4; if (q.man) personGait(q.man, true); q.o.grp.visible = true; } }
   for (const q of peds) {
     if (!q.on) continue;
-    if (q.jog && q.fall > 0) { q.fall -= dt; q.stun = 0.2; }
-    if (q.jog && !(q.fall > 0)) for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive' && r.v > 4 && Math.abs(r.s - q.s) < 0.9 && Math.abs(r.x - q.x) < 0.7) { r.state = 'fall'; r.t = 0; r.spin = r.x >= q.x ? 1 : -1; r.wind = -1; r.dmg += 15 + r.v * 0.3; knockJog(q); } }
+    if (q.fall > 0) { q.fall -= dt; q.stun = 0.2; }
+    /* any rider who runs into someone on foot pays for it: a spill at speed, a hard check when slow; the reach grows with speed so a fast bike cannot skip past between two frames */
+    if (!(q.fall > 0) && Math.abs(q.x) < RH) for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state !== 'alive' || r.v <= 3) continue; const dr = T.OPEN ? r.s - q.s : T.wrap(r.s - q.s); if (Math.abs(dr) < 0.9 + r.v * dt && Math.abs(r.x - q.x) < 0.8) { if (r.v > 7) { r.state = 'fall'; r.t = 0; r.spin = r.x >= q.x ? 1 : -1; r.wind = -1; r.dmg += 15 + r.v * 0.3; } else r.v *= 0.4; knockJog(q); break; } }
     if (q.jog) { if (q.stun > 0) q.stun -= dt; else if (q.crossing) { q.x += q.dir * q.v * dt; if (q.x * q.dir >= RH - 0.9) { q.x = q.dir * (RH - 0.9); q.crossing = false; q.dir = -q.dir; q.ct = rand(6, 14); } } else { q.s += q.js * dt; q.ct -= dt; if (q.ct <= 0) { if (Math.random() < 0.45 && !inZone(q.s, 0, 8)) q.crossing = true; else q.ct = rand(4, 9); } } q.ph += dt * 14;
       const ds = T.OPEN ? q.s - p.s : T.wrap(q.s - p.s), dx = q.x - p.x;
       if (playing && p.mode === 'ride' && p.invuln <= 0 && !(q.fall > 0) && p.v > 3 && Math.abs(ds) < 0.9 && Math.abs(dx) < 0.75) { knockJog(q); if (p.v > 7) spill(p.v > 30 ? 2 : 1, 1, dx <= 0 ? 1 : -1, 'ĐÂM NGƯỜI CHẠY BỘ - TÉ XE!', p.v * 0.6); else { p.v *= 0.4; p.wob = 1; p.invuln = 0.8; banner('ĐỤNG NGƯỜI CHẠY BỘ!', 'bad', 0.9); audio.hurt(); } if (map.police > 0 && !cop.on) heat += 1.2; }
       if (ds < -45 || ds > 420) { q.on = false; q.jog = false; q.o.grp.visible = false; } continue; }
     if (q.stun > 0) q.stun -= dt; else { q.x += q.dir * q.v * dt; q.ph += dt * q.v * 4.2; }
     const ds = q.s - p.s, dx = q.x - p.x;
-    if (playing && p.invuln <= 0 && Math.abs(ds) < 0.9 && Math.abs(dx) < 0.75 && Math.abs(q.x) < RH) { q.stun = 1.4; const aw = dx <= 0 ? 1 : -1; impact(p.v * 0.8, 1, aw, ['ĐỤNG NGƯỜI ĐI BỘ!', 'ĐÂM NGƯỜI ĐI BỘ!', 'ĐÂM NGƯỜI ĐI BỘ!'], p.v * 0.5); if (map.police > 0 && !cop.on) heat += 1.2; }
+    if (playing && p.invuln <= 0 && !(q.fall > 0) && Math.abs(ds) < 0.9 && Math.abs(dx) < 0.75 && Math.abs(q.x) < RH) { if (p.mode === 'ride' && p.v > 7) knockJog(q); else q.stun = 1.4; const aw = dx <= 0 ? 1 : -1; impact(p.v * 0.8, 1, aw, ['ĐỤNG NGƯỜI ĐI BỘ!', 'ĐÂM NGƯỜI ĐI BỘ!', 'ĐÂM NGƯỜI ĐI BỘ!'], p.v * 0.5); if (map.police > 0 && !cop.on) heat += 1.2; }
     if (Math.abs(q.x) > RH + 1 && q.x * q.dir > 0 || ds < -45) { q.on = false; q.o.grp.visible = false; }
   }
   for (const q of dogs) {
@@ -2101,7 +2125,7 @@ function present(dt) {
     T.frame(q.s, f1); const o = q.o;
     o.grp.position.copy(f1.pos).addScaledVector(f1.right, q.x); o.grp.position.y = f1.pos.y + (Math.abs(q.x) > RH ? T.CURB_H : 0);
     o.grp.rotation.y = q.jog && !q.crossing ? -f1.h + (q.js > 0 ? 0 : Math.PI) : -f1.h + (q.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
-    { const dn = q.jog && q.fall > 0 ? Math.min(1, (4.5 - q.fall) * 4, q.fall * 2.5) : 0; o.grp.rotation.x = -1.45 * dn; o.grp.position.y += 0.22 * dn; }
+    { const dn = q.fall > 0 ? Math.min(1, (4.5 - q.fall) * 4, q.fall * 2.5) : 0; o.grp.rotation.x = -1.45 * dn; o.grp.position.y += 0.22 * dn; }
     if (q.man) q.man.mixer.update(q.stun > 0 ? 0 : frameDt * (q.run ? q.v / 3.6 : q.v / 1.5));
     const sw = q.stun > 0 ? 0 : Math.sin(q.ph) * 0.6; o.legs[0].rotation.x = sw; o.legs[1].rotation.x = -sw; o.body.rotation.x = q.stun > 0 ? -0.25 : 0.04;
     addBlob(o.grp.position, 0, 0.8, 0.8);
@@ -2110,7 +2134,7 @@ function present(dt) {
     T.frame(q.s, f1); const o = q.o;
     o.grp.position.copy(f1.pos).addScaledVector(f1.right, q.x); o.grp.position.y = f1.pos.y + (Math.abs(q.x) > RH ? T.CURB_H : 0) + Math.abs(Math.sin(q.ph)) * 0.06;
     o.grp.rotation.y = q.jog && !q.crossing ? -f1.h + (q.js > 0 ? 0 : Math.PI) : -f1.h + (q.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
-    { const dn = q.jog && q.fall > 0 ? Math.min(1, (4.5 - q.fall) * 4, q.fall * 2.5) : 0; o.grp.rotation.x = -1.45 * dn; o.grp.position.y += 0.22 * dn; }
+    { const dn = q.fall > 0 ? Math.min(1, (4.5 - q.fall) * 4, q.fall * 2.5) : 0; o.grp.rotation.x = -1.45 * dn; o.grp.position.y += 0.22 * dn; }
     const sw = Math.sin(q.ph) * 0.7; o.legs[0].rotation.x = sw; o.legs[1].rotation.x = -sw;
     addBlob(o.grp.position, 0, 0.6, 0.9);
   }
@@ -2467,7 +2491,7 @@ const applyLang = () => { setLang(save.lang); document.documentElement.lang = sa
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
 setInterval(() => { const b = $('btnCheat'); if (b) b.hidden = !(state === 'menu' || state === 'paused') || !$('ovShop').hidden || !$('ovRec').hidden; }, 300); // the test button shows on the menu and the pause screen only
 setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v59 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v61 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });
@@ -2549,7 +2573,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, setMap, begin, run, position,
+    manual: (m) => { manual = m; }, setMap, begin, run, position, step,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
@@ -2585,7 +2609,7 @@ if (DEBUG) {
     $('cheatMX').addEventListener('click', shut); M1.addEventListener('click', (ev) => { if (ev.target === M1) shut(); }); }
   const open = () => { if (!el.hidden) return; el.hidden = false; if (state === 'play') { togglePause(); paused = true; } clearKeys(); if (!logEl.children.length) say('MOTO BRAWL TEST CONSOLE — mã: ' + Object.keys(CODES).join(', ') + ' · gõ EXIT để đóng'); setTimeout(() => inp.focus(), 50); };
   const close = () => { el.hidden = true; inp.blur(); if (paused && state === 'paused') togglePause(); paused = false; pend.splice(0).forEach(([m2, c2], i) => setTimeout(() => { banner(m2, c2, 1.5); if (i === 0) { flash(); audio.coin(); } }, 150 + i * 1300)); };
-  window.__cheatOpen = () => !el.hidden;
+  window.__cheatOpen = () => !$('cheatM').hidden;
   inp.addEventListener('keydown', (ev) => {
     ev.stopPropagation();
     if (ev.key === 'Escape') { close(); return; }
@@ -2597,15 +2621,17 @@ if (DEBUG) {
   });
   $('cheatClose').addEventListener('click', close);
   let xs = [], taps = [];
-  window.addEventListener('keydown', (ev) => { if (ev.code === 'F2' || ev.code === 'Backquote') { ev.preventDefault(); el.hidden ? open() : close(); return; } if (ev.code !== 'KeyX' || ev.repeat || !el.hidden) return; const t = performance.now(); xs = xs.filter((q) => t - q < 1500); xs.push(t); if (xs.length >= 3) { xs = []; open(); } }, true);
-  window.addEventListener('touchstart', (ev) => { if (ev.touches.length !== 3) return; const t = performance.now(); taps = taps.filter((q) => t - q < 2200); taps.push(t); if (taps.length >= 3) { taps = []; open(); } }, { passive: true, capture: true });
+  window.addEventListener('keydown', (ev) => { if (ev.code === 'F2' || ev.code === 'Backquote') { ev.preventDefault(); $('cheatM').hidden ? $('btnCheat').click() : $('cheatMX').click(); return; } if (ev.code === 'Escape' && !$('cheatM').hidden) { ev.preventDefault(); ev.stopPropagation(); $('cheatMX').click(); } }, true);
+  void open; void xs;
+  window.addEventListener('touchstart', (ev) => { if (ev.touches.length !== 3) return; const t = performance.now(); taps = taps.filter((q) => t - q < 2200); taps.push(t); if (taps.length >= 3) { taps = []; if ($('cheatM').hidden) $('btnCheat').click(); } }, { passive: true, capture: true });
   if (DEBUG) window.__moto.cheat = (c) => CODES[c] && CODES[c]();
 }
 
 /* ================= touch layout: drag buttons, resize, tilt to steer ================= */
 let tiltSteer = 0;
 {
-  const ids = ['tL', 'tR', 'tB', 'tN', 'tW', 'tK', 'tP'], T0 = save.touch = Object.assign({ scale: 1, pos: {}, tilt: false }, save.touch || {});
+  const ids = ['tL', 'tR', 'tB', 'tN', 'tW', 'tK', 'tP'], T0 = save.touch = Object.assign({ scale: 0.85, pos: {}, tilt: false }, save.touch || {});
+  if (!T0.v2) { T0.v2 = 1; if (T0.scale >= 1) T0.scale = 0.85; }
   const apply = () => { for (const id of ids) { const el = $(id), q = T0.pos[id]; el.style.transform = `scale(${T0.scale})`; if (q) { el.style.left = (q[0] * innerWidth) + 'px'; el.style.top = (q[1] * innerHeight) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; } else { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; } } $('tcScale').value = T0.scale; $('tcTilt').textContent = 'LÁI NGHIÊNG MÁY: ' + (T0.tilt ? 'BẬT' : 'TẮT'); document.body.classList.toggle('tilt', !!T0.tilt); };
   let drag = null;
   const edit = (on) => { document.body.classList.toggle('editing', on); $('touchCfg').hidden = !on; if (on) { $('ovMenu').hidden = true; $('ovPause').hidden = true; } else { persist(); if (state === 'menu') $('ovMenu').hidden = false; else if (state === 'paused') $('ovPause').hidden = false; } };
