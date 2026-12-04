@@ -13,6 +13,7 @@ import { LANGS, setLang, getLang, tr, watch, retranslate, protect } from './i18n
 import { MAPS, WEAPONS, UPGRADES, PAINTS, TIMES, WEATHERS, THEME_CARS, BIKES, MOVERS, ROUTE, SUITS, CHARS, TOUR_KM, TOUR_STAGES, tourStage, setRoute, ROUTES, DASHES, CUPS, CUP_PTS, RIDERS, KINDS, BOSSES, GEAR, SUPPLIES } from './maps.js';
 import { makeWeather } from './weather.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CREDITS } from './credits.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -860,7 +861,7 @@ const STOP_YAW = 0;
 let eleScene = null, eleAsked = false; const wildG = new THREE.Group(); scene.add(wildG);
 function placeWild() {
   wildG.clear(); makeWild(); if (!map || !map.wild) return;
-  needBeasts();
+  needBeasts(); placeFences();
   if (!eleScene) { if (!eleAsked) { eleAsked = true; GL.load('a_ele.json', (g) => { const sc = g.scene; sc.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(sc), sz = b.getSize(new THREE.Vector3()); sc.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); const w = new THREE.Group(); w.add(sc); w.scale.setScalar(1 / Math.max(1e-4, sz.y)); eleScene = w; placeWild(); }, undefined, () => {}); } return; }
   /* a pair of statues, one on each side, at the start and then about every 900 m all round the lap; sizes vary so they do not look copied */
   const f = T.makeFrame(); let n = 0;
@@ -1489,7 +1490,21 @@ const SP = {
   der: { file: 'a_der', tall: 2.1, len: 2, hw: 0.5, walk: 0, run: 14, sight: 28, pow: 0, flee: 1, still: 1, msg: ['ĐỤNG HƯƠU!', 'TÔNG HƯƠU - TÉ XE!', 'TÔNG HƯƠU - VĂNG XE!'] },
   bra: { file: 'a_bra', len: 26, hl: 4.5, hw: 2.1, walk: 1.5, run: 1.5, sight: 0, pow: 9, still: 1, msg: ['ĐỤNG KHỦNG LONG!', 'TÔNG KHỦNG LONG - TÉ XE!', 'KHỦNG LONG GIẪM - VĂNG XE!'] },
 };
-const WILD = []; let beastAsked = false, wildT = 0;
+const WILD = [], FENCE = { 1: [], [-1]: [] }, FX = HALF + 1.75; let beastAsked = false, wildT = 0, fenDef = null, fenAsked = false;
+const fenced = (s, sd) => { const L = FENCE[sd >= 0 ? 1 : -1]; for (let i = 0; i < L.length; i++) if (s > L[i][0] && s < L[i][1]) return true; return false; };
+/* stretches of fence along the edge of the wild map's road, with open gaps between them: one instanced batch per stretch, so stretches out of view cost nothing */
+function placeFences() {
+  if (!map || !map.wild) return;
+  if (!fenDef) { if (!fenAsked) { fenAsked = true; GL.load('a_fen.json', (g) => { const sc = g.scene; mergeByMaterial(sc); sc.updateMatrixWorld(true); const b = meshBox(sc), sz = b.getSize(new THREE.Vector3()), PL = 3.6, k = PL / Math.max(sz.x, sz.z, 1e-4), parts = [];
+      const fix = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2)); if (sz.x > sz.z) fix.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2));
+      sc.traverse((m) => { if (m.isMesh) { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.applyMatrix4(fix); geo.computeVertexNormals(); const mat = m.material; mat.transparent = false; mat.alphaTest = 0.4; mat.depthWrite = true; mat.side = THREE.DoubleSide; parts.push([geo, mat]); } });
+      fenDef = { parts, PL }; placeFences(); }, undefined, () => {}); } return; }
+  const f = T.makeFrame(), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), PL = fenDef.PL;
+  for (const sd of [1, -1]) for (const [s0, s1] of FENCE[sd]) { const n = Math.max(1, Math.floor((s1 - s0) / PL));
+    for (const [geo, mat] of fenDef.parts) { const im = new THREE.InstancedMesh(geo, mat, n);
+      for (let i = 0; i < n; i++) { T.frame(s0 + (i + 0.5) * PL, f); v.copy(f.pos).addScaledVector(f.right, sd * (FX + 0.35)); v.y = f.pos.y; q.setFromAxisAngle(up, -f.h); mm.compose(v, q, one); im.setMatrixAt(i, mm); }
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = false; wildG.add(im); } }
+}
 for (const q of cows) q.kind = 'buf';
 { const n = TOUCH ? { cro: 2, ana: 1, elp: 1, coy: 3, der: 2, bra: 1 } : { cro: 3, ana: 2, elp: 2, coy: 4, der: 3, bra: 2 };
   for (const k of Object.keys(n)) for (let i = 0; i < n[k]; i++) { const grp = new THREE.Group(); grp.visible = false; scene.add(grp); cows.push({ on: false, s: 0, x: 0, dir: 1, v: 0, ph: 0, stun: 0, o: { grp }, beast: k, kind: k, hl: SP[k].hl || SP[k].len / 2 }); } }
@@ -1515,13 +1530,15 @@ function needBeasts() {
 function makeWild() {
   for (const a of WILD) if (a.q) { a.q.on = false; a.q.o.grp.visible = false; a.q.w = null; } WILD.length = 0; if (!map || !map.wild) return;
   let sd0 = ((map.seed || 1) * 7919 + 13) & 0x7fffffff; const rnd = () => (sd0 = (sd0 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const mk = (k, s, x) => WILD.push({ k, s, x, hs: s, hx: x, st: 'idle', t: rnd() * 10, vs: 0, vx: 0, yaw: rnd() * 6.28, ds_: 0, dx_: 1, stun: 0, cd: 0, bite: 0, ft: 0, ph: rnd() * 6, out: false, q: null });
+  const mk = (k, s, x) => WILD.push({ mean: rnd() < 0.22, k, s, x, hs: s, hx: x, st: 'idle', t: k === 'bra' ? 15 + rnd() * 60 : rnd() * 10, vs: 0, vx: 0, yaw: rnd() * 6.28, ds_: 0, dx_: 1, stun: 0, cd: 0, bite: 0, ft: 0, ph: rnd() * 6, out: false, q: null });
+  let lastBra = -400; FENCE[1].length = 0; FENCE[-1].length = 0;
+  for (const sd of [1, -1]) for (let s = 170 + rnd() * 120; s < T.LENGTH - 260;) { const len = 110 + rnd() * 260; FENCE[sd].push([s, Math.min(s + len, T.LENGTH - 130)]); s += len + 70 + rnd() * 220; }
   for (let s = 200; s < T.LENGTH - 120; s += 28 + rnd() * 40) {
-    const r = rnd(), sd = rnd() < 0.5 ? 1 : -1, k = r < 0.2 ? 'cro' : r < 0.32 ? 'ana' : r < 0.48 ? 'buf' : r < 0.6 ? 'elp' : r < 0.72 ? 'coy' : r < 0.9 ? 'der' : 'bra';
-    if (k === 'coy') { for (let i = 0; i < 3; i++) mk(k, s + i * 3, sd * (HALF + 2 + rnd() * 8)); }
+    const r = rnd(), sd = rnd() < 0.5 ? 1 : -1, k = r < 0.2 ? 'cro' : r < 0.32 ? 'ana' : r < 0.48 ? 'buf' : r < 0.6 ? 'elp' : r < 0.72 ? 'coy' : r < 0.94 || s - lastBra < 1400 ? 'der' : 'bra'; if (k === 'bra') lastBra = s;
+    if (k === 'coy') { for (let i = 0; i < 3; i++) mk(k, s + i * 3, sd * (HALF + 3 + rnd() * 8)); }
     else if (k === 'bra') mk(k, s, sd * (HALF + 6 + rnd() * 3));
-    else if (k === 'cro' || k === 'ana') mk(k, s, rnd() < 0.45 ? (rnd() * 2 - 1) * (HALF - 1) : sd * (HALF + 1 + rnd() * 5));
-    else mk(k, s, sd * (HALF + 2 + rnd() * 9));
+    else if (k === 'cro' || k === 'ana') mk(k, s, rnd() < 0.07 && !fenced(s, 1) && !fenced(s, -1) ? (rnd() * 2 - 1) * (HALF - 1) : sd * (HALF + 2.6 + rnd() * 6));
+    else mk(k, s, sd * (HALF + 3 + rnd() * 9));
   }
 }
 function wildStep(dt, playing) {
@@ -1532,27 +1549,32 @@ function wildStep(dt, playing) {
   const act = WILD.filter((a) => a.q);
   for (const a of act) {
     const D = SP[a.k], q = a.q; a.t -= dt; if (a.cd > 0) a.cd -= dt; if (a.bite > 0) a.bite -= dt;
-    let ws = 0, wx = 0, got = null, bd = D.sight, ts = 0, tx = 0;
-    const see = (s2, x2, lead, who) => { const d = wd(s2 - a.s) + lead, dd = Math.hypot(d, x2 - a.x); if (dd < bd) { bd = dd; ts = d; tx = x2 - a.x; got = who; } };
+    let ws = 0, wx = 0, got = null, bd = D.sight, ts = 0, tx = 0, dist = 1;
+    /* m scales how far it notices that kind of target: other animals from well off, people only close by */
+    const see = (s2, x2, lead, who, m) => { const d = wd(s2 - a.s) + lead, dd = Math.hypot(d, x2 - a.x); if (dd / m < bd) { bd = dd / m; dist = dd; ts = d; tx = x2 - a.x; got = who; } };
     if (a.stun > 0) a.stun -= dt;
     else {
       if (D.aggr || D.flee) {
-        if (playing && (p.mode === 'ride' || p.mode === 'run')) see(p.s, p.x, p.mode === 'ride' ? p.v * 0.3 : 0, 'p');
-        for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive') see(r.s, r.x, r.v * 0.3, 'r'); }
-        if (cop.on) see(cop.s, cop.x, 0, 'c');
-        for (const w of peds) if (w.on && !(w.fall > 0) && Math.abs(w.x) < RH + 2) see(w.s, w.x, 0, 'w');
-        for (const b of act) if (b !== a && b.k !== a.k) { const Db = SP[b.k]; if (D.flee ? Db.aggr : (Db.pow < 9 && D.pow >= Db.pow - 2 && !(a.cd > 0))) see(b.s, b.x, 0, b); }
+        /* most animals leave people alone; the few bad-tempered ones (and anything a person rides right up to) go for them. Deer bolt from everyone. */
+        const hm = D.flee ? 1 : a.mean ? 0.7 : 0.16;
+        if (playing && (p.mode === 'ride' || p.mode === 'run')) see(p.s, p.x, p.mode === 'ride' ? p.v * 0.3 * hm : 0, 'p', hm);
+        for (let i = 0; i < nR; i++) { const r = rivals[i]; if (r.state === 'alive') see(r.s, r.x, r.v * 0.3 * hm, 'r', hm); }
+        if (cop.on) see(cop.s, cop.x, 0, 'c', hm);
+        for (const w of peds) if (w.on && !(w.fall > 0) && Math.abs(w.x) < RH + 2) see(w.s, w.x, 0, 'w', hm);
+        for (const b of act) if (b !== a && b.k !== a.k) { const Db = SP[b.k]; if (D.flee ? Db.aggr : (Db.pow < 9 && D.pow >= Db.pow - 2 && !(a.cd > 0))) see(b.s, b.x, 0, b, 1.7); }
       }
       if (a.ft > 0) { a.ft -= dt; ws = a.fs; wx = a.fx; if (Math.abs(a.x) > HALF + 14 && a.fx * a.x > 0) wx = 0; }
-      else if (got && D.flee) { const n = bd || 1; a.fs = -ts / n * D.run; a.fx = -tx / n * D.run; if (Math.abs(a.x) > HALF + 12) a.fx = -Math.sign(a.x) * D.run; a.ft = 1.2; ws = a.fs; wx = a.fx; }
+      else if (got && D.flee) { const n = dist || 1; a.fs = -ts / n * D.run; a.fx = -tx / n * D.run; if (Math.abs(a.x) > HALF + 12) a.fx = -Math.sign(a.x) * D.run; a.ft = 1.2; ws = a.fs; wx = a.fx; }
       else if (got) { const n = Math.hypot(ts, tx) || 1; ws = ts / n * D.run; wx = tx / n * D.run; a.st = 'hunt'; a.t = 2; }
-      else if (a.st === 'go') { const d = wd(a.gs - a.s), e = a.gx - a.x, n = Math.hypot(d, e); if (n < 1.2 || a.t <= 0) { a.st = 'idle'; a.t = a.out && a.k === 'bra' ? rand(4, 9) : rand(5, 14) * (D.lazy ? 2.5 : 1); } else { ws = d / n * D.walk; wx = e / n * D.walk; } }
+      else if (a.st === 'go') { const d = wd(a.gs - a.s), e = a.gx - a.x, n = Math.hypot(d, e); if (n < 1.2 || a.t <= 0) { a.st = 'idle'; a.t = a.k === 'bra' ? (a.out ? rand(4, 9) : rand(40, 90)) : rand(5, 14) * (D.lazy ? 2.5 : 1); } else { ws = d / n * D.walk; wx = e / n * D.walk; } }
       else if (a.t <= 0) {
         /* time to move: out onto the road, or back to its own spot */
-        if (D.walk > 0) { a.st = 'go'; a.t = 45; a.out = !a.out; a.gs = a.hs + rand(-16, 16); a.gx = a.out ? rand(-HALF + 1, HALF - 1) * (a.k === 'bra' ? 0.5 : 1) : a.hx + rand(-1.5, 1.5); } else { a.st = 'idle'; a.t = rand(5, 12); }
+        if (D.walk > 0) { a.st = 'go'; a.t = 45; a.out = !a.out && Math.random() < (a.k === 'bra' ? 0.6 : 0.22) && !fenced(a.hs, a.hx); a.gs = a.hs + rand(-16, 16); a.gx = a.out ? rand(-HALF + 1, HALF - 1) * (a.k === 'bra' ? 0.5 : 1) : a.hx + rand(-3, 3); } else { a.st = 'idle'; a.t = rand(5, 12); }
       }
     }
     a.vs = damp(a.vs, ws, 3, dt); a.vx = damp(a.vx, wx, 3, dt); a.s += a.vs * dt; a.x = clamp(a.x + a.vx * dt, -HALF - 18, HALF + 18); if (!T.OPEN) a.s = T.wrap(a.s);
+    /* a fence keeps it on whichever side it is on */
+    { const sx = a.x >= 0 ? 1 : -1; if (fenced(a.s, sx)) { const ax = Math.abs(a.x); if (Math.abs(a.px == null ? a.x : a.px) >= FX) a.x = sx * Math.max(ax, FX + 0.5 + D.hw); else a.x = sx * Math.min(ax, FX - 0.6 - D.hw * 0.5); } a.px = a.x; }
     const sp = Math.hypot(a.vs, a.vx); if (sp > 0.5) { a.yaw = -Math.atan2(a.vx, a.vs); a.ds_ = a.vs / sp; a.dx_ = a.vx / sp; }
     const g = q.rig; if (g && g.mixer) { let want = a.bite > 0 && g.aB ? g.aB : sp > 0.4 ? g.aM : g.aI, rate = want === g.aM ? clamp(sp / (D.run * 0.75), 0.35, 1.6) : 1; if (!want) { want = g.aM; rate = 0; } if (want && g.cur !== want) { if (g.cur) g.cur.stop(); want.reset().play(); g.cur = want; } g.mixer.update(dt * rate); }
     a.ph += dt * (a.k === 'der' ? 10 : 2.2); q.hop = D.still && sp > 0.8 ? Math.abs(Math.sin(a.ph)) * (a.k === 'der' ? 0.55 : 0.22) : 0;
@@ -1585,7 +1607,7 @@ function needDragon() {
 }
 function dragonOff() { drg.on = false; drg.fire = 0; drg.burn = 0; drg.t = rand(4, 9); if (drg.g) drg.g.visible = false; }
 function dragonStep(dt, playing) {
-  const p = player, bz = world.biomeAt(p.s), wild = !!map.wild, okZone = wild || bz === 'rural' || bz === 'pass', wd = (d) => (T.OPEN ? d : T.wrap(d));
+  const p = player, bz = world.biomeAt(p.s), wild = !!map.wild, okZone = !wild && (bz === 'rural' || bz === 'pass'), wd = (d) => (T.OPEN ? d : T.wrap(d));
   if (drg.burn > 0) {
     /* the patch of road it set alight */
     drg.burn -= dt; for (let i = 0; i < 3; i++) sparkAt(drg.fs + rand(-8, 8), drg.fx + rand(-HALF / 2, HALF / 2), rand(0.1, 1.2), 2, Math.random() < 0.5 ? 0xff6a00 : 0xffd040, 4, 0.5);
@@ -2707,9 +2729,19 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const b = $('btnCheat'); if (b) b.hidden = !(state === 'menu' || state === 'paused') || !$('ovShop').hidden || !$('ovRec').hidden; }, 300); // the test button shows on the menu and the pause screen only
+setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free; $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
+/* About: what the game is, and who made the models it uses */
+{ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const render = () => {
+    $('aboutBody').innerHTML = `<p><b>MOTO BRAWL 3D</b> · ${esc($('buildTag') ? $('buildTag').textContent.split(' · ').slice(0, 2).join(' · ') : '')}</p><p>${tr('Game đua mô tô đường phố: đua gắt, đánh rát, phượt tới bến.')}</p><p>${tr('Bản thử nghiệm, chưa phát hành thương mại.')}</p>`
+      + `<h3>${tr('MÔ HÌNH 3D · TÁC GIẢ VÀ GIẤY PHÉP')}</h3><p>${tr('Các mô hình dưới đây thuộc về tác giả của chúng và được dùng theo giấy phép ghi kèm; đã được giảm chi tiết để chạy trên web.')}</p><ul>`
+      + CREDITS.map(([t, a, l, u]) => `<li><b>${esc(t)}</b><span class="lic ${/NC|Standard/i.test(l) ? 'nc' : ''}">${esc(l)}</span><br><span>${esc(a)}${u ? ` · <a href="${esc(u)}" target="_blank" rel="noopener">Sketchfab</a>` : ''}</span></li>`).join('') + '</ul>'
+      + `<h3>${tr('CÒN THIẾU')}</h3><p>${tr('Một số mô hình (nhân vật, vài xe máy, người đi đường, vài xe và máy bay) không ghi tác giả trong file nên chưa có trong danh sách này.')}</p>`
+      + `<h3>${tr('CÔNG NGHỆ')}</h3><p>three.js (MIT)</p>`; };
+  $('btnAbout').addEventListener('click', () => { render(); $('ovAbout').hidden = false; });
+  $('aboutClose').addEventListener('click', () => { $('ovAbout').hidden = true; }); } // the test button shows on the menu and the pause screen only
 setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v69 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v72 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });

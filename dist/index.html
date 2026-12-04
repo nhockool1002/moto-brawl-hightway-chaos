@@ -169,6 +169,8 @@ body.touch #wpn{display:none} body.touch #mini{width:74px;height:74px}
 @media (max-height:600px){#ovMenu{justify-content:flex-start;padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))} .logo.sm p,.logo.sm .dash,#howKeys,#howTouch{display:none} .logo.sm h1{font-size:30px} .map svg{height:38px} .garage{gap:6px} #ovMenu .go{padding:7px 28px;font-size:21px} #ovMenu .go.alt{font-size:17px;padding:6px 18px} .aud .ibtn{height:36px}}
 /* ---------- shop ---------- */
 #ovShop{background:rgba(14,15,18,.93);justify-content:flex-start;z-index:12}
+#ovAbout{background:#0e0f12;justify-content:flex-start;z-index:12} #ovAbout .shopw{min-height:0} #aboutBody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:left;font-size:14px;line-height:1.45;color:#d8dade} #aboutBody h3{margin:14px 0 6px;font-size:15px;letter-spacing:.08em;color:#F5B700} #aboutBody p{margin:0 0 8px} #aboutBody ul{list-style:none;margin:0;padding:0} #aboutBody li{padding:6px 0;border-bottom:1px solid #2c2e33} #aboutBody li b{color:#fff} #aboutBody li span{color:#8f949c;font-size:12.5px} #aboutBody a{color:#8fd0ff;text-decoration:none} #aboutBody .lic{display:inline-block;margin-left:6px;padding:0 6px;border-radius:3px;background:#2c2e33;color:#c9ccd2;font-size:11.5px} #aboutBody .lic.nc{background:#5a3a12;color:#ffd28a}
+#btnAbout{position:fixed;right:calc(8px + var(--sr, 0px));top:calc(8px + var(--st));z-index:11;height:32px;padding:0 10px;border-radius:6px;border:2px solid #55524c;background:rgba(24,25,28,.8);color:#d8dade;font:800 11px var(--f);letter-spacing:.06em;cursor:pointer;pointer-events:auto} #btnAbout[hidden]{display:none}
 #ovRec{background:#0e0f12;justify-content:flex-start;z-index:12} #ovRec .shopw{min-height:0} #ovRec #recBody{max-height:none;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .shopw{width:min(620px,100%);display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
 .items{display:flex;flex-direction:column;gap:8px;overflow-y:auto;touch-action:pan-y;min-height:0;flex:1;padding-right:2px}
@@ -384,6 +386,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
 <div id="rivalTag"></div>
 <div id="msnPanel" class="msn" hidden></div>
 <div id="touchCfg" hidden><b>KÉO TỪNG NÚT TỚI CHỖ BẠN MUỐN</b><label>Cỡ nút <input type="range" id="tcScale" min="0.7" max="1.5" step="0.05" value="1"></label><button class="ibtn" id="tcTilt"></button><div class="r"><button class="ibtn" id="tcReset">ĐẶT LẠI</button><button class="ibtn" id="tcDone">XONG</button></div></div>
+<div class="ov" id="ovAbout" hidden><div class="shopw"><div class="grow"><h2 class="ttl" style="font-size:40px">GIỚI THIỆU</h2></div><div id="aboutBody"></div><button class="go alt" id="aboutClose">QUAY LẠI</button></div></div>
 <div class="ov" id="ovRec" hidden><div class="shopw"><div class="grow"><h2 class="ttl" style="font-size:40px">KỶ LỤC</h2></div><div id="recBody"></div><button class="go alt" id="recClose">QUAY LẠI</button></div></div>
 <div id="cheatBadge" hidden></div>
 <div id="cheat" hidden><div class="cw"><div class="ch"><span>TEST CONSOLE</span><button id="cheatClose" aria-label="Đóng">×</button></div><div id="cheatLog"></div><div class="ci"><span>&gt;</span><input id="cheatIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NHẬP MÃ…" aria-label="Mã cheat"></div></div></div>
@@ -408,7 +411,8 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
   <div id="authOut" hidden><p>Đang đăng nhập: <b id="authWho"></b></p><button id="authOutBtn" class="pri" type="button">ĐĂNG XUẤT</button><p class="hint">Đăng xuất sẽ quay về tiến trình khách trên máy này.</p></div>
 </div></div>
 <button id="btnCheat" type="button" aria-label="Cheat">TEST</button>
+<button id="btnAbout" type="button" hidden>GIỚI THIỆU</button>
 <div id="cheatM" hidden><div class="bx" role="dialog" aria-modal="true"><h3>CHEAT · BẢN THỬ</h3><p class="hint">Chỉ dùng khi thử nghiệm, sẽ gỡ khi phát hành.</p><div id="cheatList"></div><p id="cheatOut" role="status"></p><button id="cheatMX" type="button">ĐÓNG</button></div></div>
-<script src="game.js?b=12042323"></script>
+<script src="game.js?b=12042339"></script>
 </body>
 </html>
