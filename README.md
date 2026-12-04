@@ -244,4 +244,6 @@ npm run serve      # mở http://127.0.0.1:5188
 - `tools/glb/` — script gltf-transform dùng để giảm lưới và nén texture các file GLB gốc (file GLB gốc không nằm trong repo).
 - `tools/test/csp.py` — máy chủ thử có chính sách CSP giống trang artifact.
 
+Tài liệu kỹ thuật chi tiết (kiến trúc, quy trình xử lý mô hình 3D, nhân vật có khớp, cầu, kho đồ, kiểm thử): xem [TECHNICAL.md](TECHNICAL.md).
+
 Ghi chú: phần mô tả tính năng phía trên được viết ở một bản cũ hơn; các tính năng thêm sau (cầu, kho đồ, 17 nhân vật, hổ, người chạy bộ, tai nạn giao thông...) chưa được cập nhật vào đó.
