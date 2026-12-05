@@ -164,15 +164,15 @@ export function makeWeather(scene, mobile) {
       boltT = Math.max(0, boltT - dt); bolt.material.opacity = boltT > 0 ? 0.6 + 0.4 * Math.random() : 0; bolt.visible = boltT > 0;
       const th = world.theme, dark = C.dark * (0.85 + 0.15 * st.rain / Math.max(0.01, C.rain || 1)); st.dark = dark;
       // light and fog
-      world.sun.intensity = th.sunInt * (1 - dark * 0.88) + st.flash * 2.5;
-      world.hemi.intensity = th.hemi[2] * (1 - dark * 0.42) + st.flash * 2.2;
-      scene.environmentIntensity = th.env * (1 - dark * 0.45);
+      world.sun.intensity = th.sunInt * (1 - dark * 0.62) + st.flash * 2.5;
+      world.hemi.intensity = th.hemi[2] * (1 - dark * 0.18) + st.flash * 2.2;
+      scene.environmentIntensity = th.env * (1 - dark * 0.28);
       const vis = C.fog * (1 - 0.25 * st.rain * 1); st.fog = vis;
       scene.fog.far = world.fogFar * vis; scene.fog.near = Math.min(th.fog[1], scene.fog.far * 0.3) * clamp(vis * 1.2, 0.04, 1);
       tmp.copy(world.theme.fogC || fogBase).lerp(storm, world.night ? 0 : clamp(dark * 1.15, 0, 0.9)); if (world.night) tmp.multiplyScalar(1 - dark * 0.4); tmp.addScalar(st.flash * 0.25); scene.fog.color.copy(tmp);
-      world.sky.material.color.setScalar(1 - dark * 0.78 + st.flash * 0.5);
+      world.sky.material.color.setScalar(1 - dark * 0.6 + st.flash * 0.5);
       // wet asphalt: darker, glossy, picks up the sky
-      const wet = st.wet; world.roadMat.roughness = lerp(0.88, 0.2, wet); world.roadMat.color.setScalar(lerp(1, 0.66, wet)); world.roadMat.envMapIntensity = lerp(1, 2.4, wet); world.roadMat.metalness = lerp(0, 0.25, wet);
+      const wet = st.wet; world.roadMat.roughness = lerp(0.88, 0.3, wet); world.roadMat.color.setScalar(lerp(1, 0.82, wet)); world.roadMat.envMapIntensity = lerp(1, 2.4, wet); world.roadMat.metalness = lerp(0, 0.1, wet);
       // clouds
       du0.uLit.value.set(world.night ? 0x3a4258 : 0xffffff); sunSp.visible = !world.night;
       const du = deck.material.uniforms; du.uCover.value = lerp(du.uCover.value, C.cloud, clamp(dt * 0.5, 0, 1)); du.uOff.value.x += dt * (0.002 + st.wind * 0.0035) * windDir; du.uOff.value.y += dt * 0.0012;

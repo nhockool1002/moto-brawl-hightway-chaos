@@ -20,6 +20,8 @@ THEMES.night = { sun: [-0.42, 0.7, 0.32], sunCol: 0x8fa8ff, sunInt: 0.8, hemi: [
   sky: [[0, '#05070f'], [0.3, '#0a1022'], [0.45, '#16203a'], [0.495, '#2a3350']], ground: ['#15171c', '#0b0c0f'], glow: '225,232,255', glowA: 0.8, glowR: 150, cloud: '70,80,110', cloudA: 0.5, haze: '70,80,120' };
 THEMES.dawn = { sun: [0.82, 0.2, -0.3], sunCol: 0xffd2b0, sunInt: 2.4, hemi: [0xd9d4e8, 0x7d7a80, 1.25], fog: [0xd8cfd8, 80, 820], env: 0.85, exposure: 1.06,
   sky: [[0, '#3d5a9c'], [0.26, '#7f95c8'], [0.41, '#e3b9c2'], [0.47, '#f9d2b0'], [0.495, '#fde6cc']], glow: '255,226,190', glowA: 0.9, cloud: '255,222,214', cloudA: 1.1, haze: '238,218,214' };
+/* the desert map's own late afternoon: the sun sits higher than at sunset so the cliffs do not throw the whole road into shadow, and the sky gives more fill light */
+THEMES.canyon = { ...THEMES.sunset, sun: [0.6, 0.55, 0.4], sunInt: 2.7, hemi: [0xf8dcc8, 0x9a7460, 1.55], env: 1.05 };
 THEMES.neon = { ...THEMES.night, sunCol: 0xc09cff, hemi: [0x8a6cd8, 0x2a2238, 1.05], fog: [0x1c1230, 70, 640], sky: [[0, '#07040f'], [0.3, '#150a2a'], [0.45, '#3a1650'], [0.495, '#7a2a6a']], glow: '255,170,240', cloud: '110,70,140', haze: '150,70,150' };
 const CACHE = {};
 const cached = (k, fn) => (CACHE[k] ??= fn());
@@ -146,7 +148,7 @@ export function buildWorld(scene, renderer, mobile, map) {
   ground.rotation.x = -Math.PI / 2; ground.position.set(T.BOUNDS.cx, -0.03, T.BOUNDS.cz); ground.receiveShadow = true; root.add(ground);
 
   /* ---------- natural terrain strips ---------- */
-  const land = (kind, tile) => { if (map.desert) kind = kind === 'scrub' || kind === 'grass' ? 'sand' : kind; const t = cached('land:' + kind, () => TX.landTexture(kind, aniso)); t.repeat.set(1 / tile, 1 / tile); return snowy(new THREE.MeshStandardMaterial({ map: t, color: map.desert ? (kind === 'rock' ? 0xf0906a : 0xf4c79a) : 0xffffff, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 0.9); };
+  const land = (kind, tile) => { if (map.desert) kind = kind === 'scrub' || kind === 'grass' ? 'sand' : kind; const t = cached('land:' + kind, () => TX.landTexture(kind, aniso)); t.repeat.set(1 / tile, 1 / tile); return snowy(new THREE.MeshStandardMaterial({ map: t, color: map.desert ? (kind === 'rock' ? 0xffa27a : 0xffd8ae) : 0xffffff, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 0.9); };
   // lats/ys: cross-section measured from the pavement edge; beyond the first column the section is squeezed to fit `reach`.
   function terrain(name, side, lats, ys, mat, step = 14, shadow = true) {
     const STEP = 12, n = Math.ceil(T.LENGTH / STEP), C = lats.length, want = lats[C - 1], rs = [], pos = [], uv = [], idx = [];
@@ -377,7 +379,7 @@ export function buildWorld(scene, renderer, mobile, map) {
       const towers = new THREE.Mesh(mergeGeometries(geos), (() => { const mm = new THREE.MeshStandardMaterial({ map: cached('tower', () => TX.towerTexture()), roughness: 0.5, metalness: 0.2, emissive: 0xbfd0ff, emissiveMap: cached('tower', () => TX.towerTexture()), emissiveIntensity: night ? 0.35 : 0 }); nightMats.push([mm, 0, 0.35]); return mm; })());
       root.add(towers);
     }
-    if (hills.length) { const hg = mergeGeometries(hills); hg.computeVertexNormals(); root.add(new THREE.Mesh(hg, snowy(new THREE.MeshStandardMaterial({ vertexColors: true, color: map.desert ? 0xf09a6a : 0xffffff, roughness: 1, flatShading: true }), 0.85))); }
+    if (hills.length) { const hg = mergeGeometries(hills); hg.computeVertexNormals(); root.add(new THREE.Mesh(hg, snowy(new THREE.MeshStandardMaterial({ vertexColors: true, color: map.desert ? 0xffaa7c : 0xffffff, roughness: 1, flatShading: true }), 0.85))); }
   }
 
   /* ---------- side streets + decals ---------- */

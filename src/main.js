@@ -706,12 +706,13 @@ const sparkAt = (s, x, y, n, hex, speed, life, v = 0) => { T.frame(s, f3); bv.co
 
 /* ================= input ================= */
 const key = { left: false, right: false, up: false, down: false, nitro: false, wheelie: false, say: false };
-let hitQueued = false, kickQueued = false, sayQ = false, warmT = 0;
+let hitQueued = false, kickQueued = false, sayQ = false, capQ = false, warmT = 0;
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro', KeyC: 'wheelie', KeyQ: 'wheelie', KeyV: 'say', KeyF: 'say', KeyK: 'side' };
 window.addEventListener('keydown', (ev) => {
   if (ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '')) return; // typing in a form field is not driving
   if (window.__cheatOpen && window.__cheatOpen()) return;
   if (KEYMAP[ev.code]) { key[KEYMAP[ev.code]] = true; ev.preventDefault(); }
+  else if (ev.key === 'g' || ev.key === 'G') capQ = true;
   else if (ev.key === 'v' || ev.key === 'V' || ev.key === 'f' || ev.key === 'F') sayQ = true; // some input methods hide the physical key code
   else if (ev.code === 'Slash' || ev.key === '/' || ev.code === 'KeyJ') { if (!ev.repeat) hitQueued = true; ev.preventDefault(); } // the / key beside right Shift: punch / weapon
   else if (ev.code === 'Space' || ev.code === 'KeyX') { if (!ev.repeat) kickQueued = true; ev.preventDefault(); } // space: kick
@@ -1745,6 +1746,7 @@ let cheerDone = false;
 let fwT = 0, fwNext = 0, camHd = 0;
 let dashQ = false;
 for (const ev of ['pointerdown', 'touchstart']) $('btnDash').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); dashQ = true; }, { passive: false });
+for (const ev of ['pointerdown', 'click', 'touchstart']) $('btnCap').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); capQ = true; }, { passive: false });
 for (const ev of ['pointerdown', 'click', 'touchstart']) $('btnSay').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); sayQ = true; }, { passive: false });
 /* Sayain: a golden aura round rider and bike */
 const aura = (() => {
@@ -1861,7 +1863,7 @@ function renderFlagman(dt, t) {
 /* Things lying on the road. Blue nitro is the common one (a quarter of a tank). Rarer: gold nitro (a full tank), a shield (the next three crashes do not throw the rider),
    and, very rarely, armour (eight seconds as a ghost: straight through traffic, people and barriers). */
 const PK_N = 4, pks = [], PK_KIND = { nitro: { hex: 0x2f8cff, em: 0x1a6dff, ring: 0x4fb0ff }, gold: { hex: 0xffc21a, em: 0xff9a00, ring: 0xffd24a }, shield: { hex: 0x35e08a, em: 0x10b060, ring: 0x6dffb0 }, armor: { hex: 0xc070ff, em: 0x8a30ff, ring: 0xd9a8ff } };
-let pkShield = 0, pkGhost = 0, pkGhostOwn = false, pkBuffTxt = '';
+let pkShield = 0, pkGhost = 0, pkGhostOwn = false, pkCap = false, pkBuffTxt = '';
 { const g = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 10), cap = new THREE.CylinderGeometry(0.09, 0.14, 0.14, 8).translate(0, 0.38, 0), m2 = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.4, metalness: 0.7 }),
     shG = new THREE.CylinderGeometry(0.36, 0.2, 0.12, 6).rotateX(Math.PI / 2), arG = new THREE.OctahedronGeometry(0.36, 0), rg = new THREE.RingGeometry(0.55, 0.72, 20).rotateX(-Math.PI / 2);
   for (let i = 0; i < PK_N; i++) { const o = new THREE.Group(), can = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2f8cff, emissive: 0x1a6dff, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.5 }), ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x4fb0ff, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -1870,7 +1872,12 @@ function pkLook(q, kind) { const K = PK_KIND[kind]; q.kind = kind; q.m.color.set
 function pkGhostEnd() { pkGhost = 0; if (pkGhostOwn) { pkGhostOwn = false; cheat.ghost = false; applyPaint(); player.invuln = Math.max(player.invuln, 1.2); } }
 function updatePickups(dt) { const p = player, playing = state === 'play', t = performance.now() * 0.001;
   { const pl = weather.plane; if (pl && pl.visible) needPlanes(); if (pl && planeKinds.length) { if (pl.visible && !planeWas) { const k = Math.floor(Math.random() * planeKinds.length); planeKinds.forEach((q, i) => { q.visible = i === k; }); } planeWas = pl.visible; } }
-  if (state === 'menu' || state === 'loading' || state === 'countdown') { pkShield = 0; if (pkGhost > 0) pkGhostEnd(); }
+  if (state === 'menu' || state === 'loading' || state === 'countdown') { pkShield = 0; pkCap = false; if (pkGhost > 0) pkGhostEnd(); }
+  /* the event capsule: fifteen seconds as a ghost, and the police lose the trail */
+  { const n = save.items.vientanghinh | 0, b = $('btnCap'), show = playing && n > 0; if (b.hidden === show) b.hidden = !show; if (show) { const tx = '💊' + n; if (b.textContent !== tx) b.textContent = tx; }
+    if (capQ && playing && p.mode === 'ride' && n > 0 && !(pkGhost > 0)) { save.items.vientanghinh = n - 1; persist(); pkGhost = 15; pkCap = true; if (!cheat.ghost) { pkGhostOwn = true; cheat.ghost = true; if (window.__ghostOn) window.__ghostOn(); } flash(); audio.coin(); banner('VIÊN NHỘNG TÀNG HÌNH: 15 GIÂY', 'good', 1.5); }
+    capQ = false;
+    if (pkCap && pkGhost > 0) { heat = 0; bustT = 0; if (cop.on && cop.state === 'chase' && cop.tg < 0) { cop.state = 'leave'; cop.t = 0; banner('CẢNH SÁT MẤT DẤU!', 'good', 1.2); } } else pkCap = false; }
   if (playing && pkGhost > 0) { pkGhost -= dt; if (pkGhost <= 0) { pkGhostEnd(); banner('HẾT TÀNG HÌNH', 'bad', 0.9); } }
   { const txt = (pkShield > 0 ? '⛨ ' + tr('KHIÊN') + ' ×' + pkShield : '') + (pkShield > 0 && pkGhost > 0 ? '   ' : '') + (pkGhost > 0 ? '◈ ' + tr('TÀNG HÌNH') + ' ' + Math.ceil(pkGhost) + 's' : ''); if (txt !== pkBuffTxt) { pkBuffTxt = txt; const e = $('buffs'); e.textContent = txt; e.style.opacity = txt ? 1 : 0; } }
   for (const q of pks) {
@@ -2481,7 +2488,7 @@ function present(dt) {
   world.follow(camera.position, f2.pos);
   world.tick(wxDt); if (world.night !== hlOn) { hlOn = world.night; if (hlOn) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target); }
   weather.update(wxDt, camera.position, f2.right); SNOW.value = weather.state.cover; CROWD.value = performance.now() * 0.001; if (weather.state.planeSnd) { weather.state.planeSnd = false; if (state === 'play') { audio.burst(7, 420, 90, 0.5, 'lowpass', 0.7); audio.burst(5, 1600, 500, 0.12, 'bandpass', 2); } } wxDt = DEBUG ? 0.016 : 0;
-  renderer.toneMappingExposure = world.theme.exposure * (1 - weather.state.dark * 0.16) + weather.state.flash * (world.night ? 0.25 : 0.5);
+  renderer.toneMappingExposure = world.theme.exposure * (1 + weather.state.dark * 0.1) + weather.state.flash * (world.night ? 0.25 : 0.5);
   if (bloom) { bloom.strength = world.night ? 0.1 : 0.14; bloom.threshold = world.night ? 1.25 : 1.12; }
   glows.material.size = world.night ? 0.8 : 1.15;
 }
@@ -2557,7 +2564,7 @@ renderer.info.autoReset = !USE_POST;
 if (USE_POST) { const r0 = composer.render.bind(composer); composer.render = () => { renderer.info.reset(); r0(); }; }
 
 /* ================= garage menu + shop ================= */
-const THEME_VN = { dawn: 'Sáng sớm', noon: 'Ban ngày', sunset: 'Hoàng hôn', overcast: 'U ám', night: 'Ban đêm', neon: 'Đêm neon' };
+const THEME_VN = { dawn: 'Sáng sớm', noon: 'Ban ngày', sunset: 'Hoàng hôn', overcast: 'U ám', night: 'Ban đêm', neon: 'Đêm neon', canyon: 'Hoàng hôn' };
 const mapLen = (m) => { let L = 0; const n = m.V.length; for (let i = 0; i < n; i++) { const a = m.V[i], b = m.V[(i + 1) % n]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return Math.round(L - n * 2 * m.R + n * Math.PI * m.R / 2); };
 // Outline of every circuit as it is really driven (S-curves included), measured once.
 const SHAPES = {};
@@ -2673,7 +2680,7 @@ function renderShop() {
     h += invHtml(coin);
   } else if (shopTab === 'gear') {
     h += '<h4 class="sec">TRANG BỊ · MUA MỘT LẦN, LUÔN BẬT</h4><div class="cards two">' + GEAR.map((g) => { const own = !!save.gear[g.id]; return `<button class="card up ${own ? 'eq' : ''}" data-gear="${g.id}" ${own || save.coins < g.price ? 'disabled' : ''}><span class="gi">${g.ic}</span><h3>${g.name}</h3><p>${g.desc}</p><em>${own ? '✓ ĐÃ CÓ' : coin(g.price)}</em></button>`; }).join('') + '</div>';
-    h += '<h4 class="sec">VẬT PHẨM · DÙNG HẾT LÀ MẤT (SAYAIN BẤM TAY, CÒN LẠI TỰ KÍCH HOẠT 1 CÁI MỖI CUỘC ĐUA)</h4><div class="cards two">' + SUPPLIES.map((g) => { const n = save.items[g.id] | 0; return `<button class="card up ${n ? 'own' : ''}" data-item="${g.id}" ${n >= 999 || save.coins < g.price ? 'disabled' : ''}><span class="gi">${g.ic}</span><h3>${g.name} <small>×${n}</small></h3><p>${g.desc}</p><em>${n >= 999 ? 'ĐỦ 999 CÁI' : coin(g.price)}</em></button>`; }).join('') + '</div>';
+    h += '<h4 class="sec">VẬT PHẨM · DÙNG HẾT LÀ MẤT (SAYAIN BẤM TAY, CÒN LẠI TỰ KÍCH HOẠT 1 CÁI MỖI CUỘC ĐUA)</h4><div class="cards two">' + SUPPLIES.map((g) => { const n = save.items[g.id] | 0; if (g.gift) return `<button class="card up ${n ? 'own' : ''}" disabled><span class="gi">${g.ic}</span><h3>${g.name} <small>×${n}</small></h3><p>${g.desc}</p><em>CHỈ NHẬN QUA SỰ KIỆN</em></button>`; return `<button class="card up ${n ? 'own' : ''}" data-item="${g.id}" ${n >= 999 || save.coins < g.price ? 'disabled' : ''}><span class="gi">${g.ic}</span><h3>${g.name} <small>×${n}</small></h3><p>${g.desc}</p><em>${n >= 999 ? 'ĐỦ 999 CÁI' : coin(g.price)}</em></button>`; }).join('') + '</div>';
   } else if (shopTab === 'up') {
     h += '<div class="cards two">' + UPGRADES.map((u) => { const lvl = save[u.id] | 0, maxed = lvl >= u.max, price = u.prices[lvl]; let pips = ''; for (let i = 0; i < u.max; i++) pips += `<i class="${i < lvl ? 'on' : ''}"></i>`;
       return `<button class="card up ${maxed ? 'eq' : lvl ? 'own' : ''}" data-up="${u.id}" ${maxed || save.coins < price ? 'disabled' : ''}><svg viewBox="0 0 52 52">${ICON[u.id]}</svg><h3>${u.name} <small>cấp ${lvl}/${u.max}</small></h3><p>${u.desc}${lvl >= 3 && !maxed ? ' (cấp 4–6 tăng bằng nửa)' : ''}</p><div class="pips">${pips}</div><em>${maxed ? 'TỐI ĐA' : coin(price)}</em></button>`; }).join('') + '</div>';
@@ -2832,7 +2839,7 @@ const NET = (() => {
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v88';
+const BUILD_TAG = 'v91';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
@@ -2885,14 +2892,14 @@ function invHtml(coin) {
     ['NHÂN VẬT', CHARS.filter((q) => save.chars[q.id] || q.price === 0).map((q) => ({ k: 'c:' + q.id, n: q.name, pic: `<img src="${thSrc('c_' + q.id)}" alt="">`, eq: save.char === q.id, use: 1, price: q.price }))],
     ['VŨ KHÍ', WEAPONS.filter((w) => save.owned[w.id] || w.price === 0).map((w) => ({ k: 'w:' + w.id, n: w.name, pic: `<svg viewBox="0 0 52 52">${ICON[w.id]}</svg>`, eq: save.equip === w.id, use: 1, price: w.price }))],
     ['TRANG BỊ', GEAR.filter((g) => save.gear[g.id]).map((g) => ({ k: 'g:' + g.id, n: g.name, pic: `<b class="em">${g.ic}</b>`, eq: true, price: g.price, d: g.desc }))],
-    ['VẬT PHẨM', SUPPLIES.filter((g) => save.items[g.id] > 0).map((g) => ({ k: 'i:' + g.id, n: g.name, pic: `<b class="em">${g.ic}</b>`, cnt: save.items[g.id], price: g.price, d: g.desc }))],
+    ['VẬT PHẨM', SUPPLIES.filter((g) => save.items[g.id] > 0).map((g) => ({ k: 'i:' + g.id, n: g.name, pic: `<b class="em">${g.ic}</b>`, cnt: save.items[g.id], price: g.gift ? 0 : g.price, gift: g.gift, d: g.desc }))],
     ['MÀU SƠN', PAINTS.filter((q) => save.paints[q.id] && q.price > 0).map((q) => ({ k: 'p:' + q.id, n: q.name, pic: `<i class="sw" style="background:${hex(q)}"></i>`, eq: save.paint === q.id, price: q.price }))],
     ['MÀU ÁO', SUITS.filter((q) => save.suits[q.id] && q.price > 0).map((q) => ({ k: 's:' + q.id, n: q.name, pic: `<i class="sw" style="background:${hex(q)}"></i>`, eq: save.suit === q.id, price: q.price }))],
   ];
   let h = '', cur = null;
   for (const [ttl, list] of secs) { if (!list.length) continue;
     h += `<h4 class="sec">${ttl}<small>${list.length}</small></h4><div class="inv">` + list.map((t) => { if (t.k === invPick) cur = t; return `<button class="tile${t.eq ? ' eq' : ''}${t.k === invPick ? ' sel' : ''}" data-view="${t.k}">${t.pic}${t.cnt ? `<u>×${t.cnt}</u>` : ''}${t.eq ? '<s>✓</s>' : ''}<span>${t.n}</span></button>`; }).join('') + '</div>'; }
-  if (cur) h += `<div class="invBar"><span class="nm">${cur.n}${cur.cnt ? ' <small>×' + cur.cnt + '</small>' : ''}${cur.d ? '<em>' + cur.d + '</em>' : ''}</span><span class="bt">${cur.use ? (cur.eq ? '<span class="ib on">✓ ĐANG DÙNG</span>' : `<button class="ib" data-use="${cur.k}">DÙNG</button>`) : ''}${cur.price > 0 ? `<button class="ib sell" data-sell="${cur.k}">${invAsk === cur.k ? 'CHẮC CHẮN?' : 'BÁN ' + coin(sellOf(cur.price))}</button>` : '<span class="ib off">MẶC ĐỊNH</span>'}</span></div>`;
+  if (cur) h += `<div class="invBar"><span class="nm">${cur.n}${cur.cnt ? ' <small>×' + cur.cnt + '</small>' : ''}${cur.d ? '<em>' + cur.d + '</em>' : ''}</span><span class="bt">${cur.use ? (cur.eq ? '<span class="ib on">✓ ĐANG DÙNG</span>' : `<button class="ib" data-use="${cur.k}">DÙNG</button>`) : ''}${cur.price > 0 ? `<button class="ib sell" data-sell="${cur.k}">${invAsk === cur.k ? 'CHẮC CHẮN?' : 'BÁN ' + coin(sellOf(cur.price))}</button>` : `<span class="ib off">${cur.gift ? 'QUÀ SỰ KIỆN' : 'MẶC ĐỊNH'}</span>`}</span></div>`;
   else { invPick = null; h += '<p class="hint">Chạm vào một ô để dùng hoặc bán. Bán lại được một nửa giá mua. Nâng cấp không bán được.</p>'; }
   return h;
 }
@@ -2920,7 +2927,7 @@ function shopClick(ev) {
   else if (b.dataset.eq) save.equip = b.dataset.eq;
   else if (b.dataset.dash) { const q = DASHES.find((z) => z.id === b.dataset.dash); if (!save.dashes[q.id] && q.price) { if (save.coins < q.price) return; save.coins -= q.price; audio.coin(); } save.dashes[q.id] = true; save.dash = q.id; }
   else if (b.dataset.gear) { const g = GEAR.find((z) => z.id === b.dataset.gear); if (save.coins < g.price || save.gear[g.id]) return; save.coins -= g.price; save.gear[g.id] = true; audio.coin(); }
-  else if (b.dataset.item) { const g = SUPPLIES.find((z) => z.id === b.dataset.item); if (save.coins < g.price) return; save.coins -= g.price; save.items[g.id] = (save.items[g.id] | 0) + 1; audio.coin(); }
+  else if (b.dataset.item) { const g = SUPPLIES.find((z) => z.id === b.dataset.item); if (g.gift) return; if (save.coins < g.price) return; save.coins -= g.price; save.items[g.id] = (save.items[g.id] | 0) + 1; audio.coin(); }
   else if (b.dataset.char != null) { save.char3d = b.dataset.char === '1'; applyPaint(); }
   else if (b.dataset.bike) { const q = BIKES.find((z) => z.id === b.dataset.bike); if (ev.target.closest('.pv') || (!save.bikes[q.id] && q.price > 0)) { openPrev(q.id); return; } save.style = q.id; applyPaint(); }
   else if (b.dataset.paint === 'stock') { save.paint = 'stock'; applyPaint(); }

@@ -218,6 +218,7 @@ body.touch #wpn{display:none} body.touch #mini{width:74px;height:74px}
 html[lang=ja] *,html[lang=lo] *{letter-spacing:0!important} html[lang=lo] button,html[lang=lo] .card,html[lang=lo] .tut p,html[lang=ja] button,html[lang=ja] .card{line-height:1.35} html[lang=ja] .go,html[lang=lo] .go{font-size:clamp(16px,2.6vw,22px)} html[lang=lo] #banner,html[lang=ja] #banner{font-size:clamp(18px,3.4vw,30px);line-height:1.35}
 #btnCam{display:none;pointer-events:auto;position:absolute;left:calc(50% + 74px);top:calc(12px + var(--st));width:44px;height:44px;border-radius:6px;border:2px solid #fff;background:rgba(24,25,28,.75);color:#fff;font:800 20px var(--f);z-index:7} body.touch #btnCam{display:block;left:calc(50% - 19px);top:calc(100px + var(--st));width:38px;height:38px;font-size:17px} #btnCam.on{background:#F5B700;color:#18191C}
 #btnSay{pointer-events:auto;touch-action:none;position:absolute;right:calc(214px + var(--sr));bottom:calc(22px + var(--sb));width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#ffe047,#ff8a00);color:#18191C;font:800 26px var(--f);box-shadow:0 0 18px #ffb020;cursor:pointer;z-index:7;animation:sayp 1s ease-in-out infinite} #btnSay[hidden]{display:none} #btnSay:after{content:'V';position:absolute;right:-6px;top:-8px;background:#18191C;color:#fff;font:800 13px var(--f);border-radius:4px;padding:1px 6px;border:1px solid #fff} body.touch #btnSay:after{display:none} #btnSay.on{animation:none;background:#18191C;color:#ffe047;font-size:22px} @keyframes sayp{50%{box-shadow:0 0 34px #ffd040}}
+#btnCap{pointer-events:auto;touch-action:none;position:absolute;right:calc(282px + var(--sr));bottom:calc(22px + var(--sb));width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#e6c8ff,#8a30ff);color:#fff;font:800 19px var(--f);box-shadow:0 0 18px #a060ff;cursor:pointer;z-index:7} #btnCap[hidden]{display:none} body.touch #btnCap{right:auto;left:calc(50% + 33px);bottom:calc(96px + var(--sb));width:50px;height:50px;font-size:16px}
 body.touch #btnSay{right:auto;left:calc(50% - 25px);bottom:calc(96px + var(--sb));width:50px;height:50px;font-size:21px}
 #btnDash{pointer-events:auto;touch-action:none;position:absolute;left:calc(50% - 41px);bottom:calc(160px + var(--sb));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#8fe3ff,#1f6feb);color:#fff;font:800 19px var(--f);box-shadow:0 0 16px #39b6ff;z-index:7} #btnDash[hidden]{display:none} #btnDash.cd{opacity:.45;box-shadow:none}
 #sayFx{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at 50% 60%,rgba(255,200,40,0) 55%,rgba(255,170,20,.1) 85%,rgba(255,110,0,.22) 100%)} body.say #sayFx{opacity:1}
@@ -324,6 +325,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
   </div>
   <div id="banner"></div>
   <button id="btnSay" hidden aria-label="Sayain">✦</button>
+  <button id="btnCap" hidden aria-label="Viên nhộng tàng hình">💊</button>
   <button id="btnDash" hidden aria-label="Siêu tốc">»</button>
   <button id="btnCam" aria-label="Camera">◧</button>
   <div id="wrong" hidden><b>⚠ ĐI SAI ĐƯỜNG</b><span id="wrongTip">QUAY ĐẦU LẠI</span></div>
@@ -435,7 +437,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
 <button id="btnAbout" type="button" hidden>GIỚI THIỆU</button>
 <div id="netMsg" role="status" hidden></div>
 <div id="cheatM" hidden><div class="bx" role="dialog" aria-modal="true"><h3>CHEAT · BẢN THỬ</h3><p class="hint">Chỉ dùng khi thử nghiệm, sẽ gỡ khi phát hành.</p><div id="cheatList"></div><p id="cheatOut" role="status"></p><button id="cheatMX" type="button">ĐÓNG</button></div></div>
-<script src="api-config.js?b=12060016" onerror="void 0"></script>
-<script src="game.js?b=12060016"></script>
+<script src="api-config.js?b=12060058" onerror="void 0"></script>
+<script src="game.js?b=12060058"></script>
 </body>
 </html>
