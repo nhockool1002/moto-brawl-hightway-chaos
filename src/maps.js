@@ -20,6 +20,9 @@ export const MAPS = [
   { id: 'xuyenviet', name: 'Xuyên Việt', sub: 'Phố · biển · đèo · đồng quê', biome: [[0, 'city'], [0.22, 'coast'], [0.5, 'pass'], [0.76, 'rural']], weather: 'shower', V: [[0,0],[0,-1600],[400,-1600],[400,-600],[800,-600],[800,-1600],[1200,-1600],[1200,-600],[1600,-600],[1600,-1600],[2000,-1600],[2000,0]], R: 50, laps: 3, diff: 5, theme: 'noon', cars: 1, rival: 1.03, police: 1.4, works: 4, ped: 9, dog: 12, mid: 0.1, seed: 306 },
   { id: 'baobien', name: 'Bão Biển', sub: 'Mưa bão · sóng lớn', biome: [[0, 'coast'], [0.6, 'pass']], weather: 'storm', V: [[0,0],[0,-1800],[600,-1800],[600,-1300],[1100,-1300],[1100,-1800],[1700,-1800],[1700,-900],[1200,-900],[1200,-500],[1700,-500],[1700,0]], R: 48, laps: 4, diff: 5, theme: 'overcast', cars: 0.7, rival: 1.03, police: 1, works: 3, ped: 30, dog: 0, mid: 0, seed: 307 },
   { id: 'elephant', name: 'Elephant 🐘', sub: 'Thảo nguyên · rừng rậm · thú hoang', biome: 'rural', wild: true, open: true, weather: 'clear', V: [[0,0],[0,-1500],[300,-1500],[300,-400],[600,-400],[600,-1700],[900,-1700],[900,-900],[1150,-900],[1150,-300],[1400,-300],[1400,-1600],[1700,-1600],[1700,-1100],[1950,-1100],[1950,-1800],[2250,-1800],[2250,-500],[2500,-500],[2500,-1400],[2800,-1400],[2800,-250],[3100,-250],[3100,-1200],[3400,-1200],[3400,0]], R: 40, laps: 2, diff: 5, theme: 'noon', cars: 0.4, rival: 1.02, police: 0.3, works: 1, ped: 40, dog: 0, mid: 0, seed: 777 },
+  { id: 'nordic', name: 'Bắc Âu ❄', sub: 'Đèo tuyết · rừng thông · vịnh băng', biome: [[0, 'pass'], [0.36, 'coast'], [0.56, 'pass']], nordic: true, open: true, weather: 'snow', V: [[0,0],[0,-1400],[350,-1400],[350,-500],[700,-500],[700,-1700],[1100,-1700],[1100,-1100],[1500,-1100],[1500,-1900],[2000,-1900],[2000,-700],[1650,-700],[1650,-250],[2300,-250],[2300,0]], R: 42, laps: 3, diff: 5, theme: 'overcast', cars: 0.4, rival: 1.02, police: 0.5, works: 1, ped: 0, dog: 0, mid: 0, seed: 913 },
+  { id: 'redcanyon', name: 'Hẻm Núi Đỏ 🏜', sub: 'Sa mạc · vách đá đỏ · đường thẳng dài', biome: 'pass', desert: true, open: true, weather: 'clear', V: [[0,0],[0,-2200],[500,-2200],[500,-900],[1100,-900],[1100,-2400],[1800,-2400],[1800,-1300],[2400,-1300],[2400,0]], R: 60, laps: 3, diff: 4, theme: 'sunset', cars: 0.5, rival: 1.02, police: 0.8, works: 1, ped: 0, dog: 0, mid: 0, seed: 921 },
+  { id: 'neonring', name: 'Vành Đai Neon 🌃', sub: 'Đêm · cao tốc ven biển · phố sáng đèn', biome: [[0, 'city'], [0.4, 'coast'], [0.7, 'city']], neon: true, open: true, weather: 'clear', V: [[0,0],[0,-1500],[600,-1500],[600,-800],[1200,-800],[1200,-1900],[2100,-1900],[2100,-600],[1500,-600],[1500,0]], R: 55, laps: 3, diff: 4, theme: 'neon', cars: 0.9, rival: 1.02, police: 1.2, works: 2, ped: 10, dog: 0, mid: 0.05, seed: 933 },
 ];
 export const WEAPONS = [
   { id: 'fist', name: 'Tay không', desc: 'Đấm nhanh, tầm ngắn', price: 0, dmg: 1, reach: 2.25, cd: 0.34, all: false },
@@ -89,15 +92,12 @@ export const WEATHERS = [
 // v: top speed change (m/s), hp: durability change, steer: steering response, rough: extra grip off the city streets and in the wet
 export const BIKES = [
   { id: 'm_moped', name: 'Xe máy 50', desc: 'Xe khởi đầu của mọi tay đua: luồn lách cực giỏi, tốc độ thấp nhất', price: 0, v: -6, hp: -5, steer: 1.28, rough: 0.02 },
-  { id: 'sport', name: 'Sport GP', desc: 'Siêu mô tô: nhanh nhất trên đường nhựa khô', price: 1500, v: 0, hp: 0, steer: 1, rough: 0 },
-  { id: 'naked', name: 'Naked', desc: 'Lanh lẹ trong phố: bẻ lái nhanh, hơi chậm hơn', price: 1200, v: -1, hp: 10, steer: 1.14, rough: 0.03 },
-  { id: 'cruiser', name: 'Cruiser V-Twin', desc: 'Đường trường: bền, đầm, lái chậm', price: 1500, v: -1.4, hp: 30, steer: 0.9, rough: 0.02 },
-  { id: 'glb', name: 'Mô tô 3D đen', desc: 'Mô hình 3D bạn tải lên (thông số như Sport GP)', price: 0, v: 0, hp: 0, steer: 1, rough: 0 },
-  { id: 'glb2', name: 'Siêu mô tô 3D', desc: 'Mô hình 3D thứ hai bạn tải lên (thông số như Sport GP)', price: 0, v: 0, hp: 0, steer: 1, rough: 0 },
+  { id: 'glb', name: 'Mô tô 3D đen', desc: 'Mô tô đen: cân bằng giữa tốc độ, độ bền và độ lái', price: 0, v: 0, hp: 0, steer: 1, rough: 0 },
+  { id: 'glb2', name: 'Siêu mô tô 3D', desc: 'Siêu mô tô đỏ: cân bằng giữa tốc độ, độ bền và độ lái', price: 0, v: 0, hp: 0, steer: 1, rough: 0 },
   { id: 'm_kx', name: 'Cào cào mini 85', desc: 'Nhẹ và lì: bám đường xấu tốt nhất, bẻ lái gắt', price: 2000, v: -3.2, hp: 10, steer: 1.22, rough: 0.16 },
   { id: 'm_ebike', name: 'Cào cào điện Ve Sầu', desc: 'Xe điện địa hình: êm, lanh, mạnh trên đèo và trời mưa', price: 2200, v: -3, hp: 5, steer: 1.2, rough: 0.12 },
   { id: 'm_moto', name: 'Mô tô cổ điển', desc: 'Đầm và bền, chạy đường dài thoải mái', price: 2400, v: -0.8, hp: 25, steer: 0.98, rough: 0.04 },
-  { id: 'm_sport1', name: 'Sport Tia Chớp', desc: 'Sport cỡ trung: nhanh hơn Sport GP, vào cua ngọt', price: 3200, v: 0.8, hp: 0, steer: 1.04, rough: 0 },
+  { id: 'm_sport1', name: 'Sport Tia Chớp', desc: 'Sport cỡ trung: nhanh, vào cua ngọt', price: 3200, v: 0.8, hp: 0, steer: 1.04, rough: 0 },
   { id: 'm_sport2', name: 'Siêu Sport Hắc Long', desc: 'Nhanh nhất cửa hàng trên đường nhựa khô', price: 4500, v: 1.5, hp: 5, steer: 1, rough: 0 },
   { id: 'm_r15', name: 'Sport R150', desc: 'Sport nhỏ gọn: lanh trong phố, chỉ dùng màu gốc', price: 3800, v: 0.4, hp: 0, steer: 1.08, rough: 0, noPaint: true },
   { id: 'm_r6', name: 'Sport R600', desc: 'Siêu sport 600 phân khối: rất nhanh, chỉ dùng màu gốc', price: 6000, v: 2.5, hp: 5, steer: 1.02, rough: 0, noPaint: true },

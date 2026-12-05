@@ -286,8 +286,10 @@ const audio = {
 // Accounts are local to this browser until a server exists: each has its own save, and a guest keeps the original one.
 const USER = (() => { try { return localStorage.getItem('motobrawl.user') || ''; } catch (e) { return ''; } })();
 const SAVE_KEY = USER ? 'motobrawl.v2:u:' + USER : 'motobrawl.v2';
-const save = { lang: 'vi', cupId: 'dong', cup: null, cups: {}, laps: {}, dash: 'gp', dashes: { gp: true }, perf: false, tutDone: false, route: 'dalat', tourBy: {}, badges: {}, gear: {}, items: {}, rec: {}, stats: { ko: 0, wheelie: 0, races: 0, wins: 0, escapes: 0, km: 0 }, grudge: {}, boss: {}, touch: { scale: 0.85, pos: {}, tilt: false }, unlockAll: false, mode: 'race', style: 'm_moped', bikes: { sport: true }, tod: 'auto', wx: 'auto', gfx: 'hd', coins: 0, owned: { fist: true }, equip: 'fist', armor: 0, engine: 0, tires: 0, nitro: 0, paints: { red: true }, paint: 'red', best: {}, racers: 10, map: MAPS[0].id };
+const save = { lang: 'vi', cupId: 'dong', cup: null, cups: {}, laps: {}, dash: 'gp', dashes: { gp: true }, perf: false, tutDone: false, route: 'dalat', tourBy: {}, badges: {}, gear: {}, items: {}, rec: {}, stats: { ko: 0, wheelie: 0, races: 0, wins: 0, escapes: 0, km: 0 }, grudge: {}, boss: {}, touch: { scale: 0.85, pos: {}, tilt: false }, unlockAll: false, mode: 'race', style: 'm_moped', bikes: {}, tod: 'auto', wx: 'auto', gfx: 'hd', coins: 0, owned: { fist: true }, equip: 'fist', armor: 0, engine: 0, tires: 0, nitro: 0, paints: { red: true }, paint: 'red', best: {}, racers: 10, map: MAPS[0].id };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
+/* bikes taken out of the game (Sport GP, Naked, Cruiser V-Twin): drop them from old saves and put the rider back on the starter bike */
+const GONE_BIKES = ['sport', 'naked', 'cruiser']; const dropGone = () => { for (const k of GONE_BIKES) if (save.bikes) delete save.bikes[k]; if (GONE_BIKES.includes(save.style)) save.style = 'm_moped'; }; dropGone();
 save.suits = save.suits || {}; save.suit = save.suit || 'stock'; save.chars = save.chars || {}; save.char = CHARS.some((q) => q.id === save.char) ? save.char : 'marine'; save.items = save.items || {}; if (save.gear && save.gear.sayain) { save.items.sayain = Math.max(save.items.sayain | 0, 3); delete save.gear.sayain; } // Sayain used to be bought once: old owners get three charges
 // Everyone now starts on the 50cc; the scooter and dirt bike left the shop, so their price is handed back and a rider still on a removed or unbought bike moves to the starter.
 if (!save.mig41) { save.mig41 = true; save.bikes = save.bikes || {}; if (save.bikes.scooter) { save.coins = (save.coins | 0) + 900; delete save.bikes.scooter; } if (save.bikes.dirt) { save.coins = (save.coins | 0) + 1800; delete save.bikes.dirt; }
@@ -1779,7 +1781,11 @@ let cere = null; const podG = new THREE.Group(); podG.visible = false; scene.add
   mk(1.5, 1.0, 0, 0xf5b800, '1'); mk(1.5, 0.7, -1.5, 0xc9ced6, '2'); mk(1.5, 0.45, 1.5, 0xc77b3a, '3');
   const gold = new THREE.MeshStandardMaterial({ color: 0xf5b800, roughness: 0.25, metalness: 0.9 }), cup = new THREE.Group(); cup.position.set(0, 0, -1.5);
   const a = (g, y) => { const q = new THREE.Mesh(g, gold); q.position.y = y; cup.add(q); }; a(new THREE.CylinderGeometry(0.2, 0.24, 0.12, 14), 0.06); a(new THREE.CylinderGeometry(0.035, 0.05, 0.3, 8), 0.27); a(new THREE.CylinderGeometry(0.24, 0.07, 0.34, 16, 1, true), 0.59); a(new THREE.TorusGeometry(0.13, 0.025, 6, 14, Math.PI).rotateZ(-Math.PI / 2).translate(0.24, 0, 0), 0.6); a(new THREE.TorusGeometry(0.13, 0.025, 6, 14, Math.PI).rotateZ(Math.PI / 2).translate(-0.24, 0, 0), 0.6);
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.6 })); stand.position.set(0, 0.25, -1.5); podG.add(stand); cup.position.y = 0.5; podG.add(cup); podG.userData.cup = cup; }
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.6 })); stand.position.set(0, 0.25, -1.5); podG.add(stand); cup.position.y = 0.5; podG.add(cup); podG.userData.cup = cup;
+  /* the uploaded trophy replaces the built one as soon as it has loaded */
+  GL.load('s_trophy.json', (g) => { const m = g.scene; m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m), h = Math.max(1e-3, bx.max.y - bx.min.y), k = 0.95 / h; m.scale.multiplyScalar(k); m.position.y = -bx.min.y * k;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; const mt = o.material; if (mt && mt.color && mt.color.r > 0.9 && mt.color.b < 0.1) { mt.color.setHex(0xffc81e); mt.metalness = 0.55; mt.roughness = 0.28; mt.emissive.setHex(0x6a4300); mt.emissiveIntensity = 0.55; } else if (mt) { mt.metalness = 0.3; mt.roughness = 0.3; } } });
+    for (const o of cup.children) o.visible = false; cup.add(m); }, undefined, () => {}); }
 const POD_X = [0, -1.5, 1.5], POD_H = [1.0, 0.7, 0.45];
 function startCere(list, cupDone) {
   const s = world.finishS + 16; T.frame(s, f3);
@@ -1827,9 +1833,22 @@ const flagman = (() => {
   hold.position.y = -0.25; g.arms[1].el.add(hold);
   return { g, flag, on: false, s: 0, x: 0, t: 0, face: Math.PI, runPh: 0, modeT: 9, ry: 0, tum: 0 };
 })();
+/* the uploaded fairy takes over the flag once she has loaded: she hovers in front of the grid waving it, drops it at the green light and flies off to the side */
+const fairy = (() => { const grp = new THREE.Group(); grp.visible = false; scene.add(grp); const hold = new THREE.Group(); const o = { grp, hold, ready: false, flag: null };
+  GL.load('s_fairy.json', (g) => { const m = g.scene; m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m), h = Math.max(1e-3, bx.max.y - bx.min.y), k = 1.72 / h; m.scale.multiplyScalar(k); m.position.y = -bx.min.y * k; m.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.frustumCulled = false; } }); grp.add(m);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.5, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); pole.position.y = 0.6; hold.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6, 6, 1), flagman.flag.material); flag.position.set(-0.47, 1.03, 0); hold.add(flag); o.flag = flag;
+    hold.position.set(-0.41 * k, (0.02 - bx.min.y) * k, 0.06); grp.add(hold); o.ready = true; }, undefined, () => {});
+  return o; })();
+function fairyPose(pos, yaw, lift, swing, t) { const F = fairy; flagman.g.grp.visible = false; F.grp.visible = true; F.grp.position.copy(pos); F.grp.position.y += 0.22 + lift + Math.sin(t * 2.6) * 0.07; F.grp.rotation.set(Math.sin(t * 1.7) * 0.04, yaw, Math.sin(t * 2.1) * 0.03); F.hold.rotation.z = swing;
+  const wav = F.flag.geometry.attributes.position; for (let i = 0; i < wav.count; i++) wav.setZ(i, Math.sin(t * 9 - wav.getX(i) * 6) * 0.07 * (0.45 - wav.getX(i))); wav.needsUpdate = true; }
 function placeFlagman() { let fs = player.s; for (let i = 0; i < nR; i++) fs = Math.max(fs, rivals[i].s); Object.assign(flagman, { on: map.mode !== 'tour', s: fs + 7, x: 0, t: 0, face: Math.PI, modeT: 9, runPh: 0 }); }
 function renderFlagman(dt, t) {
-  const F = flagman; if (!F.on || state === 'menu') { F.g.grp.visible = false; return; }
+  const F = flagman; if (!F.on || state === 'menu') { F.g.grp.visible = false; fairy.grp.visible = false; return; }
+  if (fairy.ready) { T.frame(F.s, f3);
+    if (state === 'countdown') { v3a.copy(f3.pos).addScaledVector(f3.right, F.x = 0); fairyPose(v3a, -f3.h - Math.PI, 0, 0.55 + Math.sin(t * 7) * 0.5, t); F.t = 0; return; }
+    F.t += dt; const k = clamp((F.t - 0.35) / 1.1, 0, 1), e = k * k * (3 - 2 * k); v3a.copy(f3.pos).addScaledVector(f3.right, -e * (HALF + 1.6));
+    fairyPose(v3a, -f3.h - Math.PI + e * Math.PI / 2, e * 1.3, F.t < 0.35 ? lerp(0.9, -1.5, F.t / 0.35) : lerp(-1.5, 0.4, e), t); if (player.s - F.s > 80 || F.t > 30) F.on = false; return; }
   const wav = F.flag.geometry.attributes.position; for (let i = 0; i < wav.count; i++) wav.setZ(i, Math.sin(t * 9 + wav.getX(i) * 6) * 0.07 * (wav.getX(i) + 0.45)); wav.needsUpdate = true;
   if (state === 'countdown') { T.frame(F.s, f3); v3a.copy(f3.pos).addScaledVector(f3.right, F.x); poseStand(F.g, v3a, -f3.h - Math.PI, 3, t); F.t = 0; return; }
   F.t += dt;
@@ -2172,7 +2191,7 @@ function updateCrossers(dt) {
   }
   if (playing) {
     cowT -= dt;
-    if (cowT <= 0 && !map.wild) {
+    if (cowT <= 0 && !map.wild && !map.nordic && !map.desert) {
       /* countryside only: now and then two or three buffalo break loose and run wild on the road */
       cowT = map.wild ? rand(9, 20) : rand(20, 44); const s0 = p.s + rand(170, 260);
       if (world.biomeAt(s0) === 'rural' && !(T.OPEN && s0 > T.LENGTH - 150) && !inZone(s0, 0, 30) && !cows.some((e) => e.on && !e.beast)) {
@@ -2538,7 +2557,7 @@ renderer.info.autoReset = !USE_POST;
 if (USE_POST) { const r0 = composer.render.bind(composer); composer.render = () => { renderer.info.reset(); r0(); }; }
 
 /* ================= garage menu + shop ================= */
-const THEME_VN = { dawn: 'Sáng sớm', noon: 'Ban ngày', sunset: 'Hoàng hôn', overcast: 'U ám', night: 'Ban đêm' };
+const THEME_VN = { dawn: 'Sáng sớm', noon: 'Ban ngày', sunset: 'Hoàng hôn', overcast: 'U ám', night: 'Ban đêm', neon: 'Đêm neon' };
 const mapLen = (m) => { let L = 0; const n = m.V.length; for (let i = 0; i < n; i++) { const a = m.V[i], b = m.V[(i + 1) % n]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return Math.round(L - n * 2 * m.R + n * Math.PI * m.R / 2); };
 // Outline of every circuit as it is really driven (S-curves included), measured once.
 const SHAPES = {};
@@ -2557,19 +2576,28 @@ let loadTimer = 0;
 function selectMap(id, scroll) {
   save.map = id; persist(); setTimeout(() => syncLaps(), 0);
   document.querySelectorAll('.map').forEach((n) => { const on = n.dataset.id === id; n.classList.toggle('sel', on); n.setAttribute('aria-pressed', on); if (on && scroll) n.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); });
-  clearTimeout(loadTimer);
+  clearTimeout(loadTimer); try { renderMenu(); } catch (e) { /* menu not built yet */ }
 }
 function renderMenu() {
   $('mCoins').textContent = save.coins; $('sCoins').textContent = save.coins;
   $('racers').value = save.racers; $('racersVal').textContent = save.racers;
   const box = $('maps');
+  const card = (m) => `<button class="map" data-id="${m.id}"><h3>${m.name}</h3>${mapSvg(m)}<div class="pips">${[1, 2, 3, 4, 5].map((d) => `<i class="${d <= m.diff ? 'on' + (m.diff >= 4 ? ' hot' : '') : ''}"></i>`).join('')}</div><div class="meta"><span>${(mapLen(m) * m.laps / 1000).toFixed(0)} km · ${m.laps} vòng</span><span>${THEME_VN[m.theme]}</span></div><div class="best"></div></button>`;
   if (!box.children.length) {
-    box.innerHTML = MAPS.map((m) => `<button class="map" data-id="${m.id}"><h3>${m.name}</h3>${mapSvg(m)}<div class="pips">${[1, 2, 3, 4, 5].map((d) => `<i class="${d <= m.diff ? 'on' + (m.diff >= 4 ? ' hot' : '') : ''}"></i>`).join('')}</div><div class="meta"><span>${(mapLen(m) * m.laps / 1000).toFixed(0)} km · ${m.laps} vòng</span><span>${THEME_VN[m.theme]}</span></div><div class="best"></div></button>`).join('');
-    box.addEventListener('click', (ev) => { const b = ev.target.closest('.map'); if (b) selectMap(b.dataset.id, true); });
+    /* every map, grouped: the five ranks of the career first, then the special maps that are always open */
+    const career = MAPS.filter((m) => !m.open), special = MAPS.filter((m) => m.open), groups = [];
+    for (let i = 0; i < career.length; i += 4) groups.push(['HẠNG ' + (i / 4 + 1), career.slice(i, i + 4)]);
+    if (special.length) groups.push(['ĐẶC BIỆT · LUÔN MỞ', special]);
+    box.innerHTML = groups.map(([ttl, list]) => `<h4 class="sec">${ttl}</h4>` + list.map(card).join('')).join('');
+    box.addEventListener('click', (ev) => { const b = ev.target.closest('.map'); if (!b) return; selectMap(b.dataset.id, false); if (!b.classList.contains('locked')) $('ovMaps').hidden = true; });
+    $('mapCur').addEventListener('click', openMaps); $('mapAll').addEventListener('click', openMaps); $('mapsClose').addEventListener('click', () => { $('ovMaps').hidden = true; });
   }
-  box.querySelectorAll('.map').forEach((n) => { const mi = MAPS.findIndex((q) => q.id === n.dataset.id), lk = !unlocked(mi); n.classList.toggle('locked', lk); n.dataset.tier = 'HẠNG ' + ((mi / 4 | 0) + 1) + (mi % 4 === 3 ? ' · TRÙM' : '') + (lk ? ' · KHÓA' : ''); });
-  box.querySelectorAll('.map').forEach((n) => { const b = save.best[n.dataset.id]; n.querySelector('.best').textContent = b ? 'Tốt nhất: hạng ' + b : MAPS.find((m) => m.id === n.dataset.id).sub; n.classList.toggle('sel', n.dataset.id === save.map); });
+  const tierOf = (m, mi, lk) => (m.open ? 'ĐẶC BIỆT' : 'HẠNG ' + ((mi / 4 | 0) + 1) + (mi % 4 === 3 ? ' · TRÙM' : '')) + (lk ? ' · KHÓA' : '');
+  const dress = (n) => { const m = MAPS.find((q) => q.id === n.dataset.id), mi = MAPS.indexOf(m), lk = !unlocked(mi), b = save.best[m.id]; n.classList.toggle('locked', lk); n.dataset.tier = tierOf(m, mi, lk); n.querySelector('.best').textContent = b ? 'Tốt nhất: hạng ' + b : m.sub; n.classList.toggle('sel', m.id === save.map); };
+  box.querySelectorAll('.map').forEach(dress);
+  { const m = MAPS.find((q) => q.id === save.map) || MAPS[0], cur = $('mapCur'); cur.innerHTML = card(m); const n = cur.firstChild; n.classList.add('cur'); n.tabIndex = -1; dress(n); n.classList.remove('sel'); $('mapAll').textContent = tr('TẤT CẢ MAP') + ' · ' + MAPS.length; }
 }
+function openMaps() { $('ovMaps').hidden = false; const sel = document.querySelector('#maps .map.sel'); if (sel) sel.scrollIntoView({ block: 'center' }); }
 const ICON = {
   fist: '<path d="M10 20c0-3 2-5 5-5 1 0 2 .4 3 1 .6-2 2.400-3.500 4.600-3.500 2 0 3.500.9 4.400 2.400.9-1 2.200-1.700 3.700-1.700 2.900 0 4.900 2.200 4.900 5v.7c.7-.4 1.500-.7 2.400-.7 2.900 0 5.300 2.200 5.300 5.500v7.300C43.300 38.200 37.800 43 30 43h-6.600C15 43 10 38 10 31z" fill="#f4f1e8"/>',
   bat: '<path d="M8 40l4 4 24-26c3-3 5-8 3-10s-7 0-10 3z" fill="#c9995a"/><circle cx="9" cy="43" r="3.500" fill="#3a2a1a"/>',
@@ -2706,7 +2734,7 @@ const NET = (() => {
     for (const it of inv.items || []) { const t = it.type, id = lc(t, it.item_code); if (t === 'supply') { if (it.qty > 0) e.items[id] = it.qty | 0; } else if (t === 'upgrade') { if (UPS.includes(id)) e.up[id] = it.level | 0; } else { const k = Object.keys(KIND).find((z) => KIND[z] === t); if (k && it.qty !== 0) e[k][id] = true; } }
     const q = inv.equipped || {}; if (q.bike && BIKES.some((z) => z.id === q.bike)) e.eq.bike = q.bike; if (q.char && CHARS.some((z) => z.id === q.char)) e.eq.char = q.char; if (q.weapon && WEAPONS.some((z) => z.id === q.weapon)) e.eq.weapon = q.weapon;
     if (q.paint) e.eq.paint = q.paint; if (q.suit) e.eq.suit = lc('suit', q.suit); if (q.dash && DASHES.some((z) => z.id === q.dash)) e.eq.dash = q.dash;
-    putEco(e); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (err) { /* ignore */ } redraw();
+    putEco(e); dropGone(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (err) { /* ignore */ } redraw();
   };
   const pull = () => api.inventory().then(useInventory);
   /* send the difference between the save before a click and the save now */
@@ -2804,7 +2832,7 @@ const NET = (() => {
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v83';
+const BUILD_TAG = 'v88';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
@@ -2957,7 +2985,7 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden && $('ovMail').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free || NET.noCheat(); $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
+setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden && $('ovMail').hidden && $('ovMaps').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free || NET.noCheat(); $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
 /* About: what the game is, and who made the models it uses */
 { const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const render = () => {
@@ -3051,7 +3079,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, bf: () => [bfN, +bfT.toFixed(2), bfWas, pNext], pks, pkLook, pk: () => [pkShield, +pkGhost.toFixed(1), cheat.ghost], spill, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
+    manual: (m) => { manual = m; }, bf: () => [bfN, +bfT.toFixed(2), bfWas, pNext], podG, pks, pkLook, pk: () => [pkShield, +pkGhost.toFixed(1), cheat.ghost], spill, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }

@@ -149,7 +149,10 @@ body.touch #wpn{display:none} body.touch #mini{width:74px;height:74px}
 .grow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .coins{display:flex;align-items:center;gap:7px;background:var(--asphalt);padding:4px 12px;border-radius:3px;font-size:22px;font-weight:800}
 .mapsw{display:flex;align-items:stretch;gap:6px;min-width:0}
-.maps{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;touch-action:pan-x;padding:2px 2px 8px;scrollbar-width:thin}
+.maps{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-content:start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px} .maps h4.sec{grid-column:1/-1;margin:8px 0 0} .maps .map{width:auto}
+#ovMaps{background:#0e0f12;justify-content:flex-start;z-index:12} #ovMaps .shopw{min-height:0}
+#mapCur{flex:1;min-width:0;display:flex} #mapCur .map{flex:1;width:auto;display:grid;grid-template-columns:minmax(0,1fr) 150px;grid-template-areas:"h s" "p s" "m s" "b s";column-gap:12px;align-items:center;border-color:var(--line);background:rgba(40,38,28,.92)} #mapCur .map h3{grid-area:h;font-size:24px} #mapCur .map svg{grid-area:s;margin:0;height:70px} #mapCur .map .pips{grid-area:p} #mapCur .map .meta{grid-area:m} #mapCur .map .best{grid-area:b}
+#mapAll{flex:none;pointer-events:auto;font-family:var(--f);font-weight:800;font-size:13px;letter-spacing:.06em;line-height:1.2;width:84px;padding:6px;border:2px solid #c9c6bd;border-radius:4px;background:var(--asphalt);color:#fff;cursor:pointer} #ovMaps .shopw{width:100%;max-width:900px} #ovMaps .maps{grid-template-columns:repeat(4,minmax(0,1fr))} @media(max-width:700px){#ovMaps .maps{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:560px){.mapsw{flex-wrap:wrap} #mapCur .map{grid-template-columns:minmax(0,1fr) 92px} #mapCur .map h3{font-size:21px} #mapAll{width:100%;order:5;padding:7px;font-size:13px}}
 .map{flex:none;width:158px;scroll-snap-align:center;background:var(--asphalt);border:2px solid transparent;border-bottom:3px solid #6d6a63;border-radius:4px;padding:8px 9px 7px;text-align:left;color:var(--white);font-family:var(--f);cursor:pointer;min-width:0}
 .map:hover{border-color:#8b8880} .map.sel{border-color:var(--line);background:rgba(40,38,28,.92)} .map:focus-visible{outline:2px solid var(--white)}
 .map h3{margin:0;font-size:19px;font-weight:800;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -342,7 +345,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
   <div class="logo sm"><h1 class="blogo" role="img" aria-label="MOTO BRAWL 3D"></h1><p>ĐUA GẮT · ĐÁNH RÁT · PHƯỢT TỚI BẾN</p></div>
   <div class="garage">
     <div class="grow"><span class="lbl">CHỌN ĐƯỜNG ĐUA</span><span class="accRow"><button id="netDot" type="button" hidden aria-label="Kết nối máy chủ"></button><button id="btnMail" type="button" hidden aria-label="Hộp thư"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6.5L20.5 7"/></svg><b id="mailN" hidden>0</b></button><button id="btnAcc" type="button">ĐĂNG NHẬP</button><span class="coins"><span class="coin"></span><b class="num" id="mCoins">0</b></span></span></div>
-    <div class="mapsw"><button class="nav" id="mapPrev" aria-label="Map trước">‹</button><div class="maps" id="maps"></div><button class="nav" id="mapNext" aria-label="Map sau">›</button></div>
+    <div class="mapsw"><button class="nav" id="mapPrev" aria-label="Map trước">‹</button><div id="mapCur"></div><button class="nav" id="mapNext" aria-label="Map sau">›</button><button id="mapAll" type="button">TẤT CẢ MAP</button></div>
     <div class="grow racers"><span class="lbl">SỐ XE ĐUA</span><button class="sq" id="rMinus" aria-label="Bớt xe">−</button><input type="range" id="racers" min="4" max="30" step="1" value="10" aria-label="Số xe đua"><button class="sq" id="rPlus" aria-label="Thêm xe">+</button><b class="num" id="racersVal">10</b></div>
     <div class="grow racers laps"><span class="lbl">SỐ VÒNG</span><button class="sq" id="lapMinus" aria-label="Bớt vòng">−</button><b id="lapSet" class="lapn"></b><button class="sq" id="lapPlus" aria-label="Thêm vòng">+</button></div>
     <div class="grow btns"><button class="go alt ico" id="btnShop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.4l2.2 10.2a1.6 1.6 0 0 0 1.6 1.3h8.3a1.6 1.6 0 0 0 1.6-1.2L20.6 8H7"/><circle cx="10" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/></svg><span>CỬA HÀNG</span></button><button class="go alt ico" id="btnInv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3h3A2.5 2.5 0 0 1 16 5.5V7"/><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M4 12h16M10 12v2.5h4V12"/></svg><span>KHO ĐỒ</span></button><button class="go alt" id="btnRec">KỶ LỤC</button><button class="go" id="btnStart">XUẤT PHÁT</button></div>
@@ -400,6 +403,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
 <div id="msnPanel" class="msn" hidden></div>
 <div id="touchCfg" hidden><b>KÉO TỪNG NÚT TỚI CHỖ BẠN MUỐN</b><label>Cỡ nút <input type="range" id="tcScale" min="0.7" max="1.5" step="0.05" value="1"></label><button class="ibtn" id="tcTilt"></button><div class="r"><button class="ibtn" id="tcReset">ĐẶT LẠI</button><button class="ibtn" id="tcDone">XONG</button></div></div>
 <div class="ov" id="ovMail" hidden><div class="shopw"><div class="grow"><h2 class="ttl" style="font-size:40px">HỘP THƯ</h2><button class="ib" id="mailAll" hidden>NHẬN TẤT CẢ</button></div><div id="mailBody"></div><button class="go alt" id="mailClose">QUAY LẠI</button></div></div>
+<div class="ov" id="ovMaps" hidden><div class="shopw"><div class="grow"><h2 class="ttl" style="font-size:40px">CHỌN ĐƯỜNG ĐUA</h2></div><div class="maps" id="maps"></div><button class="go alt" id="mapsClose">QUAY LẠI</button></div></div>
 <div class="ov" id="ovAbout" hidden><div class="shopw"><div class="grow"><h2 class="ttl" style="font-size:40px">GIỚI THIỆU</h2></div><div id="aboutBody"></div><button class="go alt" id="aboutClose">QUAY LẠI</button></div></div>
 <div class="ov" id="ovRec" hidden><div class="shopw"><div class="grow"><h2 class="ttl" style="font-size:40px">KỶ LỤC</h2></div><div id="recLb" hidden></div><div id="recBody"></div><button class="go alt" id="recClose">QUAY LẠI</button></div></div>
 <div id="cheatBadge" hidden></div>
@@ -431,7 +435,7 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
 <button id="btnAbout" type="button" hidden>GIỚI THIỆU</button>
 <div id="netMsg" role="status" hidden></div>
 <div id="cheatM" hidden><div class="bx" role="dialog" aria-modal="true"><h3>CHEAT · BẢN THỬ</h3><p class="hint">Chỉ dùng khi thử nghiệm, sẽ gỡ khi phát hành.</p><div id="cheatList"></div><p id="cheatOut" role="status"></p><button id="cheatMX" type="button">ĐÓNG</button></div></div>
-<script src="api-config.js?b=12052304" onerror="void 0"></script>
-<script src="game.js?b=12052304"></script>
+<script src="api-config.js?b=12060016" onerror="void 0"></script>
+<script src="game.js?b=12060016"></script>
 </body>
 </html>

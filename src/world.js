@@ -20,6 +20,7 @@ THEMES.night = { sun: [-0.42, 0.7, 0.32], sunCol: 0x8fa8ff, sunInt: 0.8, hemi: [
   sky: [[0, '#05070f'], [0.3, '#0a1022'], [0.45, '#16203a'], [0.495, '#2a3350']], ground: ['#15171c', '#0b0c0f'], glow: '225,232,255', glowA: 0.8, glowR: 150, cloud: '70,80,110', cloudA: 0.5, haze: '70,80,120' };
 THEMES.dawn = { sun: [0.82, 0.2, -0.3], sunCol: 0xffd2b0, sunInt: 2.4, hemi: [0xd9d4e8, 0x7d7a80, 1.25], fog: [0xd8cfd8, 80, 820], env: 0.85, exposure: 1.06,
   sky: [[0, '#3d5a9c'], [0.26, '#7f95c8'], [0.41, '#e3b9c2'], [0.47, '#f9d2b0'], [0.495, '#fde6cc']], glow: '255,226,190', glowA: 0.9, cloud: '255,222,214', cloudA: 1.1, haze: '238,218,214' };
+THEMES.neon = { ...THEMES.night, sunCol: 0xc09cff, hemi: [0x8a6cd8, 0x2a2238, 1.05], fog: [0x1c1230, 70, 640], sky: [[0, '#07040f'], [0.3, '#150a2a'], [0.45, '#3a1650'], [0.495, '#7a2a6a']], glow: '255,170,240', cloud: '110,70,140', haze: '150,70,150' };
 const CACHE = {};
 const cached = (k, fn) => (CACHE[k] ??= fn());
 
@@ -140,12 +141,12 @@ export function buildWorld(scene, renderer, mobile, map) {
   sidewalks.receiveShadow = true; root.add(sidewalks);
 
   const natural = cityShare < 0.5;
-  const gTex = natural ? cached('g:grass', () => TX.landTexture('grass', aniso)) : cached('ground', () => TX.groundTexture(aniso)); const GS = Math.max(T.BOUNDS.x1 - T.BOUNDS.x0, T.BOUNDS.z1 - T.BOUNDS.z0) + 2600; gTex.repeat.set(GS / (natural ? 22 : 7.2), GS / (natural ? 22 : 7.2));
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS), snowy(new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.95 }), 0.92));
+  const gTex = map.desert ? cached('g:sand', () => TX.landTexture('sand', aniso)) : natural ? cached('g:grass', () => TX.landTexture('grass', aniso)) : cached('ground', () => TX.groundTexture(aniso)); const GS = Math.max(T.BOUNDS.x1 - T.BOUNDS.x0, T.BOUNDS.z1 - T.BOUNDS.z0) + 2600; gTex.repeat.set(GS / (natural ? 22 : 7.2), GS / (natural ? 22 : 7.2));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS), snowy(new THREE.MeshStandardMaterial({ map: gTex, color: map.desert ? 0xf2c494 : 0xffffff, roughness: 0.95 }), 0.92));
   ground.rotation.x = -Math.PI / 2; ground.position.set(T.BOUNDS.cx, -0.03, T.BOUNDS.cz); ground.receiveShadow = true; root.add(ground);
 
   /* ---------- natural terrain strips ---------- */
-  const land = (kind, tile) => { const t = cached('land:' + kind, () => TX.landTexture(kind, aniso)); t.repeat.set(1 / tile, 1 / tile); return snowy(new THREE.MeshStandardMaterial({ map: t, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 0.9); };
+  const land = (kind, tile) => { if (map.desert) kind = kind === 'scrub' || kind === 'grass' ? 'sand' : kind; const t = cached('land:' + kind, () => TX.landTexture(kind, aniso)); t.repeat.set(1 / tile, 1 / tile); return snowy(new THREE.MeshStandardMaterial({ map: t, color: map.desert ? (kind === 'rock' ? 0xf0906a : 0xf4c79a) : 0xffffff, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 0.9); };
   // lats/ys: cross-section measured from the pavement edge; beyond the first column the section is squeezed to fit `reach`.
   function terrain(name, side, lats, ys, mat, step = 14, shadow = true) {
     const STEP = 12, n = Math.ceil(T.LENGTH / STEP), C = lats.length, want = lats[C - 1], rs = [], pos = [], uv = [], idx = [];
@@ -376,7 +377,7 @@ export function buildWorld(scene, renderer, mobile, map) {
       const towers = new THREE.Mesh(mergeGeometries(geos), (() => { const mm = new THREE.MeshStandardMaterial({ map: cached('tower', () => TX.towerTexture()), roughness: 0.5, metalness: 0.2, emissive: 0xbfd0ff, emissiveMap: cached('tower', () => TX.towerTexture()), emissiveIntensity: night ? 0.35 : 0 }); nightMats.push([mm, 0, 0.35]); return mm; })());
       root.add(towers);
     }
-    if (hills.length) { const hg = mergeGeometries(hills); hg.computeVertexNormals(); root.add(new THREE.Mesh(hg, snowy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }), 0.85))); }
+    if (hills.length) { const hg = mergeGeometries(hills); hg.computeVertexNormals(); root.add(new THREE.Mesh(hg, snowy(new THREE.MeshStandardMaterial({ vertexColors: true, color: map.desert ? 0xf09a6a : 0xffffff, roughness: 1, flatShading: true }), 0.85))); }
   }
 
   /* ---------- side streets + decals ---------- */
@@ -430,7 +431,9 @@ export function buildWorld(scene, renderer, mobile, map) {
   // Conifers (pine, snowy pine, the decorated one) are city trees only; the countryside, coast and passes get the broadleaf kinds.
   const TR = {}; for (const t of TREE_META) TR[t.id] = { mats: [], cols: [] };
   const trRnd = TX.mulberry((map.seed || 1) * 31 + 7);
-  const mixed = (cityList, wildList) => { let last = null; return { mats: { push(m) { const e = m.elements, d = T.distToTrack(e[12], e[14]); const list = d < 60 && bio(lastS) === 'city' ? cityList : wildList; last = TR[list[Math.floor(trRnd() * list.length)]]; last.mats.push(m); } }, cols: { push(c) { if (last) last.cols.push(c); } } }; };
+  /* the northern map is conifers everywhere: snow-laden pines with a few bare birches */
+  const NORD = ['snowy', 'snowy', 'pine', 'snowy', 'birch'], DES = ['baobab', 'autumn', 'baobab'];
+  const mixed = (cityList, wildList) => { let last = null; return { mats: { push(m) { const e = m.elements, d = T.distToTrack(e[12], e[14]); const list = map.nordic ? NORD : map.desert ? DES : d < 60 && bio(lastS) === 'city' ? cityList : wildList; last = TR[list[Math.floor(trRnd() * list.length)]]; last.mats.push(m); } }, cols: { push(c) { if (last) last.cols.push(c); } } }; };
   let lastS = 0;
   const trees = mixed(['pine', 'snowy', 'workshop', 'pine'], ['apple', 'autumn', 'apple']);
   const lamps = { mats: [], cols: [] }, poles = { mats: [], cols: [] }, scoots = { mats: [], cols: [] }, pots = { mats: [], cols: [] }, tl = { mats: [], cols: [] };
