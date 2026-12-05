@@ -10,6 +10,7 @@ import * as M from './models.js';
 import { SNOW, CROWD, buildWorld } from './world.js';
 import { XMAS_IMG } from './xmasimg.js';
 import { LANGS, setLang, getLang, tr, watch, retranslate, protect } from './i18n.js';
+import { MDLV } from './mdlv.js';
 import { MAPS, WEAPONS, UPGRADES, PAINTS, TIMES, WEATHERS, THEME_CARS, BIKES, MOVERS, ROUTE, SUITS, CHARS, TOUR_KM, TOUR_STAGES, tourStage, setRoute, ROUTES, DASHES, CUPS, CUP_PTS, RIDERS, KINDS, BOSSES, GEAR, SUPPLIES } from './maps.js';
 import { makeWeather } from './weather.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,13 +37,16 @@ let GFX = 'hd'; try { GFX = (JSON.parse(localStorage.getItem('motobrawl.v2') || 
    On a computer with HD graphics the detailed set in hd/ is used; phones and Standard graphics get the light set. */
 const HDA = !TOUCH && GFX !== 'std'; let asAll = 0, asDone = 0, asSkip = false;
 // The page host refuses fetch() on data: addresses, which is how the model loader reads embedded geometry and textures; decode those here instead.
-{ const f0 = self.fetch.bind(self);
+let dataOk = false;
+{ const f0 = self.fetch.bind(self); f0('data:application/octet-stream;base64,AA==').then((r) => r.arrayBuffer()).then((b) => { dataOk = b.byteLength === 1; }, () => { dataOk = false; });
   const blobs = new Map(), mk = URL.createObjectURL.bind(URL), rv = URL.revokeObjectURL.bind(URL);
   URL.createObjectURL = (b) => { const u = mk(b); if (b instanceof Blob) blobs.set(u, b); return u; };
   URL.revokeObjectURL = (u) => { blobs.delete(u); rv(u); };
   self.fetch = (u, o) => { const url = typeof u === 'string' ? u : (u && u.url) || '';
     if (url.slice(0, 5) === 'blob:') { const b = blobs.get(url); return b ? Promise.resolve(new Response(b, { status: 200 })) : f0(u, o); }
     if (url.slice(0, 5) !== 'data:') return f0(u, o);
+    /* where the host allows it, the browser decodes embedded data itself, off the main thread; the hand decoder below is only for hosts that refuse */
+    if (dataOk && url.length > 4096) return f0(url).catch(() => { dataOk = false; return self.fetch(url); });
     try { const c = url.indexOf(','), head = url.slice(5, c), body = url.slice(c + 1); let bytes;
       if (/;base64/i.test(head)) { const bin = atob(body); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } else bytes = new TextEncoder().encode(decodeURIComponent(body));
       return Promise.resolve(new Response(new Blob([bytes], { type: head.split(';')[0] || 'application/octet-stream' }), { status: 200 }));
@@ -70,12 +74,15 @@ setInterval(bgPump, 1200);
 function bgStart() { if (bgOpen) return; bgOpen = true; bgPump(); }
 function glRun(url, ok, bad, fin, lite) {
   // Models ship as small script files that hand over their data, because a script tag is the one kind of request every host of this page allows.
-  const base = url.replace(/\.json$/, ''), keys = [...(HDA && !lite && /^(v_|p\d)/.test(base) ? ['hd/' + base] : []), base]; // the first-screen models always come in their light form
+  const base = url.replace(/\.json$/, ''), keys = [...(HDA && !lite && /^(v_|p\d)/.test(base) && MDLV['hd/' + base] ? ['hd/' + base] : []), base]; // the first-screen models always come in their light form
   const next = (k, e) => { if (k + 1 < keys.length) tryK(k + 1); else { asFail++; window.__mdlErr = base + ': ' + String(e && (e.message || e) || 'không tải được'); try { if (bad) bad(e); } catch (x) { /* ignore */ } fin(); } };
-  const tryK = (k) => { const key = keys[k], sEl = document.createElement('script'); sEl.async = true; sEl.src = key + '.js?b=' + BUILD_ID;
+  const tryK = (k) => { const key = keys[k], sEl = document.createElement('script'); sEl.async = true; sEl.src = key + '.js?v=' + (MDLV[key] || BUILD_ID);
     sEl.onerror = () => { sEl.remove(); next(k, 'script'); };
     sEl.onload = () => { sEl.remove(); const d = self.__MDL && self.__MDL[key]; if (!d) { next(k, 'empty'); return; } self.__MDL[key] = null;
-      try { new GLTFLoader().parse(JSON.stringify(d), '', (g) => { try { ok(g); } catch (e) { window.__mdlErr = base + ': ' + (e && e.message); } fin(); }, (e) => next(k, e)); } catch (e) { next(k, e); } };
+      /* the data is already an object: hand it to the loader as it is instead of turning megabytes into text and back again.
+         The loader only accepts text, so for the one synchronous call it makes, JSON.parse answers this token with the object. */
+      const TOK = '{"asset":{"version":"2.0"},"__mdl":1}', jp = JSON.parse; JSON.parse = function (x, r) { return x === TOK ? d : jp.call(JSON, x, r); };
+      try { new GLTFLoader().parse(TOK, '', (g) => { try { ok(g); } catch (e) { window.__mdlErr = base + ': ' + (e && e.message); } fin(); }, (e) => next(k, e)); } catch (e) { next(k, e); } finally { JSON.parse = jp; } };
     document.head.appendChild(sEl); };
   tryK(0);
 }
@@ -1787,7 +1794,7 @@ let cere = null; const podG = new THREE.Group(); podG.visible = false; scene.add
   /* the uploaded trophy replaces the built one as soon as it has loaded */
   GL.load('s_trophy.json', (g) => { const m = g.scene; m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m), h = Math.max(1e-3, bx.max.y - bx.min.y), k = 0.95 / h; m.scale.multiplyScalar(k); m.position.y = -bx.min.y * k;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; const mt = o.material; if (mt && mt.color && mt.color.r > 0.9 && mt.color.b < 0.1) { mt.color.setHex(0xffc81e); mt.metalness = 0.55; mt.roughness = 0.28; mt.emissive.setHex(0x6a4300); mt.emissiveIntensity = 0.55; } else if (mt) { mt.metalness = 0.3; mt.roughness = 0.3; } } });
-    for (const o of cup.children) o.visible = false; cup.add(m); }, undefined, () => {}); }
+    for (const o of cup.children) o.visible = false; cup.add(m); }, undefined, () => {}, 1); }
 const POD_X = [0, -1.5, 1.5], POD_H = [1.0, 0.7, 0.45];
 function startCere(list, cupDone) {
   const s = world.finishS + 16; T.frame(s, f3);
@@ -1840,7 +1847,7 @@ const fairy = (() => { const grp = new THREE.Group(); grp.visible = false; scene
   GL.load('s_fairy.json', (g) => { const m = g.scene; m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m), h = Math.max(1e-3, bx.max.y - bx.min.y), k = 1.72 / h; m.scale.multiplyScalar(k); m.position.y = -bx.min.y * k; m.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.frustumCulled = false; } }); grp.add(m);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.5, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); pole.position.y = 0.6; hold.add(pole);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6, 6, 1), flagman.flag.material); flag.position.set(-0.47, 1.03, 0); hold.add(flag); o.flag = flag;
-    hold.position.set(-0.41 * k, (0.02 - bx.min.y) * k, 0.06); grp.add(hold); o.ready = true; }, undefined, () => {});
+    hold.position.set(-0.41 * k, (0.02 - bx.min.y) * k, 0.06); grp.add(hold); o.ready = true; }, undefined, () => {}, 1);
   return o; })();
 function fairyPose(pos, yaw, lift, swing, t) { const F = fairy; flagman.g.grp.visible = false; F.grp.visible = true; F.grp.position.copy(pos); F.grp.position.y += 0.22 + lift + Math.sin(t * 2.6) * 0.07; F.grp.rotation.set(Math.sin(t * 1.7) * 0.04, yaw, Math.sin(t * 2.1) * 0.03); F.hold.rotation.z = swing;
   const wav = F.flag.geometry.attributes.position; for (let i = 0; i < wav.count; i++) wav.setZ(i, Math.sin(t * 9 - wav.getX(i) * 6) * 0.07 * (0.45 - wav.getX(i))); wav.needsUpdate = true; }
@@ -2660,7 +2667,7 @@ let shopTab = 'bike';
 /* pictures of the bikes and riders for the shop and inventory cards: one small script of ready-made images, fetched the first time either screen opens */
 const TH_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; let thAsked = false;
 const thSrc = (k) => (self.__TH && self.__TH[k]) || TH_BLANK;
-function needThumbs() { if (thAsked) return; thAsked = true; const sc = document.createElement('script'); sc.src = 'th.js?b=' + BUILD_ID; sc.onload = () => { if (!$('ovShop').hidden) renderShop(); }; document.head.appendChild(sc); }
+function needThumbs() { if (thAsked) return; thAsked = true; const sc = document.createElement('script'); sc.src = 'th.js?v=' + (MDLV.th || BUILD_ID); sc.onload = () => { if (!$('ovShop').hidden) renderShop(); }; document.head.appendChild(sc); }
 function renderShop() {
   $('sCoins').textContent = save.coins; $('mCoins').textContent = save.coins;
   const coin = (n) => `<span class="coin"></span>${n}`, can = (n) => (save.coins < n ? 'disabled' : '');
@@ -2839,7 +2846,7 @@ const NET = (() => {
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v91';
+const BUILD_TAG = 'v92';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };

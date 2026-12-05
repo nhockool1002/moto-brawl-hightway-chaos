@@ -7,3 +7,4 @@ node_modules/
 api-config.local.js
 .env
 .env.*
+.preload.html
