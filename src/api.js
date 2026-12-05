@@ -93,5 +93,5 @@ export const api = {
   mailbox: (status) => call('GET', '/mailbox', { auth: true, query: { status: status || 'unclaimed' } }),
   claimMail: (mail_id) => call('POST', '/mailbox/claim', { auth: true, body: { mail_id } }),
   ping: () => call('GET', '/ping'),
-  getConfig: () => call('GET', '/config').then((c) => { API.config = c; API.features = (c && c.features) || {}; return c; }),
+  getConfig: () => call('GET', '/config', { auth: !!tok }).then((c) => { API.config = c; API.features = (c && c.features) || {}; return c; }),
 };

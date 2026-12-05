@@ -59,6 +59,7 @@ function bgPump() {
   while (bgOpen && bgQ.length) {
     const racing = state === 'play' || state === 'countdown';
     if (bgLive >= (racing ? 1 : 2)) return;
+    if (racing && hiSpeed()) return; // nothing is unpacked while the rider is on nitro or Sayain: every spare millisecond goes to the road
     let bi = 0; for (let i = 1; i < bgQ.length; i++) if (bgQ[i].pr < bgQ[bi].pr) bi = i;
     if (racing && (bgQ[bi].pr > (TOUCH ? 2 : 4) || performance.now() - bgLast < (TOUCH ? 9000 : 2500))) return;
     bgLive++; const t = bgQ.splice(bi, 1)[0];
@@ -486,12 +487,14 @@ GL.load('v_stairs.json', (g) => { stairsScene = prepModel(g); }, undefined, () =
 let ambNearG = 1e9;
 /* which ambulance suits where: the wartime one out in the country and on the passes, the boxy van and the modern one in town, the long white one by the sea */
 const AMB_BY = { rural: ['v_am1'], pass: ['v_am1', 'v_am4'], coast: ['v_am4', 'v_am2'], city: ['v_am2', 'v_am3'], bridge: ['v_am3', 'v_am4'] };
-function wearModel(c) { let list = !c.ramp && vehScenes[c.type]; if (list && c.type === 'amb' && world) { const want = AMB_BY[world.biomeAt(player.s + 250)] || [], fit = list.filter((q) => want.includes(q.f)); if (fit.length) list = fit; } const vs = list && list.length ? pick(list) : null; if (c.model) { c.grp.remove(c.model); c.model = null; } if (!vs) return; c.model = vs.scene.clone(true); c.grp.add(c.model); c.paint.visible = c.detail.visible = false; c.halfLen = vs.halfLen; c.halfW = vs.halfW; c.top = vs.top; }
+/* flat out on nitro or Sayain the road goes by several times faster, so traffic is recycled several times as often: keep the work per recycled car small */
+const hiSpeed = () => { try { return player.say > 0 || player.boost || player.v > 75; } catch (e) { return false; } };
+function wearModel(c) { let list = !c.ramp && vehScenes[c.type]; if (list && c.type === 'amb' && world) { const want = AMB_BY[world.biomeAt(player.s + 250)] || [], fit = list.filter((q) => want.includes(q.f)); if (fit.length) list = fit; } let vs = list && list.length ? pick(list) : null; if (vs && c.model && c.modelF && hiSpeed()) { const same = list.find((q) => q.f === c.modelF); if (same) { c.paint.visible = c.detail.visible = false; c.halfLen = same.halfLen; c.halfW = same.halfW; c.top = same.top; return; } } if (c.model) { c.grp.remove(c.model); c.model = null; c.modelF = null; } if (!vs) return; c.model = vs.scene.clone(true); c.modelF = vs.f; c.grp.add(c.model); c.paint.visible = c.detail.visible = false; c.halfLen = vs.halfLen; c.halfW = vs.halfW; c.top = vs.top; }
 function dressCar(c, forced) {
   const ramp = !forced && !!stairsScene && c.dir > 0 && Math.random() < 0.17 && !cars.some((o) => o !== c && o.ramp && o.on);
   c.ramp = ramp; c.told = false; c.paint.visible = c.detail.visible = !ramp; if (c.rampG) c.rampG.visible = ramp;
   if (ramp) { if (!c.rampG) { c.rampG = stairsScene.scene.clone(true); c.grp.add(c.rampG); } c.type = 'ramp'; c.halfLen = RAMP.HL; c.halfW = RAMP.HW; c.lane = pick([1.7, 5.1]); c.x = c.lane; c.v = c.vv = rand(9.5, 12.5); wearModel(c); return; }
-  let type = forced || pick(CAR_TYPES);
+  let type = forced || (c.model && c.modelF && c.type && !c.amb && hiSpeed() ? c.type : pick(CAR_TYPES));
   /* an ambulance is an event, not ordinary traffic: one at a time, and only now and then */
   if (!forced && type === 'amb' && (cars.some((o) => o !== c && o.on && o.amb) || Math.random() > 0.4)) type = pick(CAR_TYPES.filter((t) => t !== 'amb'));
   if (!forced && VEH[type] && !vehScenes[type]) { const ready = Object.keys(vehScenes); if (ready.length) type = pick(ready); } // never fall back to the old shape once any model is in
@@ -562,12 +565,29 @@ const nitro = (() => {
 const rivalJet = nitro.mo.clone(); rivalJet.uniforms.uP.value = 1;
 // where the exhausts end on each bike, in the bike's own frame: [side, height, back]
 const NOZ = { sport: [[-0.075, 1.0, 1.0], [0.075, 1.0, 1.0]], naked: [[-0.075, 1.0, 1.0], [0.075, 1.0, 1.0]], dirt: [[0.17, 0.98, 0.8], [0.17, 0.98, 0.8]], cruiser: [[0.25, 0.33, 1.0], [0.25, 0.44, 1.02]], scooter: [[0.2, 0.44, 0.92], [0.2, 0.44, 0.92]], glb: [[-0.12, 0.62, 0.95], [0.12, 0.62, 0.95]], glb2: [[-0.1, 0.5, 0.9], [0.1, 0.5, 0.9]] };
+let bfN = 0, bfT = 0, bfWas = false, bfF = 0, bfSide = 0;
+/* the backfire flame itself: a short tongue of fire out of the pipe, orange outside and white-yellow inside, that flashes for a few frames per pop */
+const bfire = (() => { const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.visible = false; scene.add(grp);
+  const mk = (r, hex) => { const g = new THREE.ConeGeometry(r, 1, 10, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; grp.add(m); return m; };
+  const o = mk(0.075, 0xff5a10), c = mk(0.04, 0xfff0a0), ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); ball.frustumCulled = false; grp.add(ball);
+  return { grp, o, c, ball }; })();
 function updateNitroFx(dt, t) {
   rivalJet.uniforms.uT.value = t;
   if (state === 'countdown') warmT += dt; else warmT = 0;
   const p = player, on = (p.boost && p.mode === 'ride' && state === 'play') || (state === 'countdown' && warmT > 0.25 && warmT < 1.3);
   if (on && nitroPow < 0.05) { nitroRing = 0; nitroBurst = 1; for (let i = 0; i < 3; i++) sparkAt(p.s - 1.2, p.x, 0.8, 14, i ? 0x7cc8ff : 0xffffff, 9, 0.45, p.v * 0.5); }
   if (!on && nitroPow > 0.6) { sparkAt(p.s - 1.2, p.x, 0.8, 10, 0xffa040, 5, 0.3, p.v * 0.6); audio.burst(0.12, 900, 200, 0.5, 'lowpass', 1); } // after-burn pop
+  /* backfire: shut the throttle and brake hard at speed and unburnt fuel pops in the pipe - a few flame bursts with a crack each, more of them the faster the bike was going */
+  { const hard = state === 'play' && p.mode === 'ride' && key.down && !p.boost;
+    if (hard && !bfWas && p.v > 27) { bfN = 2 + Math.min(4, Math.floor((p.v - 27) / 9)) + (Math.random() < 0.5 ? 1 : 0); bfT = 0.05; }
+    bfWas = hard; if (!hard || p.v < 12) bfN = 0;
+    if (bfN > 0) { bfT -= dt; if (bfT <= 0) { bfN--; bfT = rand(0.07, 0.22); const big = Math.random() < 0.4, sd = Math.random() < 0.5 ? -0.14 : 0.14, back = p.v * 0.55;
+      sparkAt(p.s - 1.25, p.x + sd, 0.62, big ? 16 : 9, 0xff7a18, big ? 5 : 3.2, big ? 0.3 : 0.2, back); sparkAt(p.s - 1.15, p.x + sd, 0.62, big ? 9 : 5, 0xffe27a, 2.2, 0.16, back); sparkAt(p.s - 1.1, p.x + sd, 0.62, 3, 0x9fd0ff, 1.4, 0.1, back);
+      bfF = big ? 1 : 0.7; bfSide = Math.random() < 0.5 ? 0 : 1;
+      audio.burst(big ? 0.09 : 0.06, big ? 2600 : 3400, 260, big ? 0.85 : 0.55, 'lowpass', 1); audio.tone(big ? 150 : 190, 60, 0.09, big ? 0.5 : 0.3, 'triangle'); trauma = Math.max(trauma, big ? 0.16 : 0.08); } } }
+  bfF = Math.max(0, bfF - dt * 7); bfire.grp.visible = bfF > 0.02 && p.mode === 'ride';
+  if (bfire.grp.visible) { p.bike.roll.updateWorldMatrix(true, false); bfire.grp.matrix.copy(p.bike.roll.matrixWorld); bfire.grp.matrixWorldNeedsUpdate = true; const nz = NOZ[save.style] || NOZ.sport, q = nz[bfSide] || nz[0], L = (0.35 + 0.75 * bfF) * (0.85 + 0.3 * Math.random());
+    bfire.o.position.set(q[0], q[1], q[2]); bfire.c.position.set(q[0], q[1], q[2]); bfire.ball.position.set(q[0], q[1], q[2] + 0.1); bfire.o.scale.set(1 + 0.5 * bfF, 1 + 0.5 * bfF, L); bfire.c.scale.set(1, 1, L * 0.6); bfire.ball.scale.setScalar(0.6 + 0.9 * bfF); bfire.o.material.opacity = Math.min(1, bfF * 1.6); bfire.c.material.opacity = Math.min(1, bfF * 2); bfire.ball.material.opacity = bfF * 0.8; }
   nitroPow = damp(nitroPow, on ? 1 : 0, on ? 14 : 7, dt); nitroBurst = Math.max(0, nitroBurst - dt * 2.2); nitroRing += dt;
   const vis = nitroPow > 0.01 || nitroRing < 0.45; nitro.grp.visible = vis; nitro.pool.visible = nitroPow > 0.01;
   document.body.classList.toggle('nitro', on);
@@ -827,6 +847,7 @@ async function loadMap(m, done) {
   attract();
   ldSet(90, 'NẠP HÌNH ẢNH…'); await paint();
   try { renderer.compile(scene, camera); updateCamera(0.016, true); draw(); } catch (e) { /* warm-up is optional */ }
+  warmWorld();
   ldSet(100, 'SẴN SÀNG!');
   const wait = DEBUG || !firstLoad ? 0 : Math.max(250, 900 - (performance.now() - t0));
   setTimeout(() => {
@@ -886,7 +907,9 @@ function placeWild() {
     T.frame(ss - 40, f); o.lookAt(f.pos.x, o.position.y, f.pos.z); o.traverse((m) => { if (m.isMesh) { m.castShadow = !TOUCH && n % 2 === 0; } }); wildG.add(o);
   }
 }
-function loadMapNow(m) { if (world) world.dispose(); map = m; trackOf(m); world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather(); placeWild(); placeStops(); renderer.toneMappingExposure = world.theme.exposure; if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target); LAPS = m.laps; }
+/* send the whole map's scenery to the graphics card once, while the map is being set up, so that nothing has to be uploaded the first time it comes into view at 500 km/h */
+function warmWorld() { try { if (world && world.warm) world.warm(() => renderer.render(scene, camera)); } catch (e) { /* optional */ } }
+function loadMapNow(m) { if (world) world.dispose(); map = m; trackOf(m); world = buildWorld(scene, renderer, TOUCH, m); dressZones(); applyWeather(); placeWild(); placeStops(); warmWorld(); renderer.toneMappingExposure = world.theme.exposure; if (world.night) scene.add(headlight, headlight.target); else scene.remove(headlight, headlight.target); LAPS = m.laps; }
 
 /* ================= game flow ================= */
 let state = 'menu';
@@ -1182,7 +1205,8 @@ function updatePlayer(dt) {
   if (sayQ && !(save.items.sayain > 0) && !(p.say > 0)) banner('HẾT SAYAIN - MUA THÊM Ở CỬA HÀNG › PHỤ KIỆN', '', 1.4);
   if (sayQ && save.items.sayain > 0 && !(p.say > 0) && p.mode === 'ride') { save.items.sayain--; persist(); p.sayUsed = true; p.say = 10; banner('SAYAIN! SỨC MẠNH BÙNG NỔ', 'good', 1.8); flash(); trauma = 1; fovKick = 10; audio.burst(1.4, 200, 2400, 0.7, 'bandpass', 1.2); audio.tone(110, 880, 1.2, 0.3, 'sawtooth'); sparkAt(p.s, p.x, 1, 60, 0xffc030, 14, 0.9, p.v); }
   sayQ = false; if (p.say > 0) { p.say -= dt; if (p.say <= 0) banner('SAYAIN ĐÃ HẾT', '', 1.2); }
-  const sayOn = p.say > 0, vTop = sayOn ? 118 : VMAX * (p.boost ? 1.24 : 1);
+  /* Sayain always lifts the bike above what it can do alone: 425 km/h for ordinary bikes, +30% for one already faster than that */
+  const sayOn = p.say > 0, vTop = sayOn ? Math.max(118, VMAX * 1.3) : VMAX * (p.boost ? 1.24 : 1);
   if (sayOn && !key.down) { p.v += 36 * (1 - Math.pow(p.v / vTop, 3)) * dt; trauma = Math.max(trauma, 0.2); }
   else if (key.down) p.v -= 36 * dt;
   else if (p.boost) p.v += 30 * (1 - Math.pow(p.v / vTop, 2.2)) * dt;
@@ -1350,6 +1374,7 @@ function impact(E, dir, away, msg, vTo = 0) {
 // sev 1 = fall beside the bike, sev 2 = rider and bike thrown far apart. dir: +1 carried forward, -1 stopped dead (head-on / wall).
 function spill(sev, dir, away, msg, E = 40) {
   const p = player; if (p.mode !== 'ride') return;
+  if (pkShield > 0) { pkShield--; if (p.hp <= 0) p.hp = maxHp * 0.15; p.v *= 0.7; p.xv = (away || 0) * 5; p.wob = 1.2; p.invuln = 1.5; banner('KHIÊN ĐỠ ĐÒN!  CÒN ' + pkShield, 'good', 1.0); flash(); audio.coin(); return; }
   if (p.hp > 0 && useItem('shield')) { p.v *= 0.6; p.xv = away * 5; p.wob = 1.5; p.invuln = 1.5; banner('KHIÊN CHỐNG TÉ ĐÃ CỨU BẠN!', 'good', 1.5); flash(); audio.coin(); return; }
   const v = p.v;
   p.mode = 'air'; p.modeT = 0; p.boost = false; p.atkT = -1; p.combo = 0; p.falls++;
@@ -1400,10 +1425,12 @@ function updateOffBike(dt) {
     // "Siêu tốc": a long burst of speed, one charge a go, three seconds between goes
     p.dashCd = Math.max(0, (p.dashCd || 0) - dt);
     const dk = key.nitro || dashQ; dashQ = false;
-    if (dk && !p.dashKey && p.dashCd <= 0 && !(p.dashT > 0)) { if (save.items.dash > 0) { save.items.dash--; persist(); p.dashT = 0.45; p.dashCd = 3; p.dashX = mx; p.dashZ = mz; p.footSafe = 0.8; banner('SIÊU TỐC!  CÒN ' + save.items.dash, 'good', 0.8); flash(); fovKick = 8; if (audio.nitroOn) audio.nitroOn(); } else banner('HẾT SIÊU TỐC - MUA Ở CỬA HÀNG › PHỤ KIỆN', '', 1.2); }
+    if (dk && !p.dashKey && p.dashCd <= 0 && !(p.dashT > 0)) { if (save.items.dash > 0) { save.items.dash--; persist(); p.dashT = 1.2; p.dashCd = 3; p.dashX = mx; p.dashZ = mz; p.footSafe = 1.6; banner('SIÊU TỐC!  CÒN ' + save.items.dash, 'good', 0.8); flash(); fovKick = 8; if (audio.nitroOn) audio.nitroOn(); } else banner('HẾT SIÊU TỐC - MUA Ở CỬA HÀNG › PHỤ KIỆN', '', 1.2); }
     p.dashKey = dk; const dashing = p.dashT > 0;
-    if (dashing) { p.dashT -= dt; sp = 44; mx = p.dashX; mz = p.dashZ; sparkAt(p.s, p.x, 0.9, 3, 0xffe066, 4, 0.35); sparkAt(p.s, p.x, 0.5, 2, 0x66d0ff, 3, 0.3); }
+    if (dashing) { p.dashT -= dt; sp = 66; mx = p.dashX; mz = p.dashZ; sparkAt(p.s, p.x, 0.9, 3, 0xffe066, 4, 0.35); sparkAt(p.s, p.x, 0.5, 2, 0x66d0ff, 3, 0.3); }
     if (manual || dashing || d > 1.0 || Math.abs(p.bv) > 0.5) { const step = manual || dashing ? sp * dt : Math.min(sp * dt, d); p.s += mz * step; p.x = clamp(p.x + mx * step, -HALF - 1.5, HALF + 1.5); p.runPh += dt * (dashing ? 30 : 15); p.face = Math.atan2(mx, mz); p.runDir = mz >= 0 ? 1 : -1; }
+    /* the long dash ends at the bike instead of flying past it */
+    if (dashing && Math.hypot(p.bs - p.s, p.bx - p.x) <= 1.8) { p.dashT = 0; p.s = p.bs; p.x = clamp(p.bx, -HALF - 1.5, HALF + 1.5); }
     if (!dashing && Math.hypot(p.bs - p.s, p.bx - p.x) <= 1.1 && Math.abs(p.bv) <= 0.5) { p.mode = 'lift'; p.modeT = 0; audio.click(); }
     if (!dashing) footBlock(); footHit(dt);
   } else if (p.mode === 'lift') {
@@ -1812,17 +1839,33 @@ function renderFlagman(dt, t) {
 }
 // On foot you are solid: anything that drives into you knocks you down again.
 // On foot nothing is passed through: slow or standing vehicles are solid, so the runner is pushed to the nearer side and goes round them.
-/* Nitro canisters lying on the road: each tops the tank up by a quarter */
-const PK_N = 4, pks = []; { const g = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 10), cap = new THREE.CylinderGeometry(0.09, 0.14, 0.14, 8).translate(0, 0.38, 0), m = new THREE.MeshStandardMaterial({ color: 0x2f8cff, emissive: 0x1a6dff, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.5 }), m2 = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.4, metalness: 0.7 }), ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4fb0ff, transparent: true, opacity: 0.55, depthWrite: false }));
-  for (let i = 0; i < PK_N; i++) { const o = new THREE.Group(), can = new THREE.Group(); can.add(new THREE.Mesh(g, m), new THREE.Mesh(cap, m2)); can.rotation.z = 0.35; can.position.y = 0.75; o.add(can, ring.clone()); o.children[1].position.y = 0.05; o.visible = false; scene.add(o); pks.push({ o, can, on: false, s: 0, x: 0, t: i * 4 + 6 }); } }
+/* Things lying on the road. Blue nitro is the common one (a quarter of a tank). Rarer: gold nitro (a full tank), a shield (the next three crashes do not throw the rider),
+   and, very rarely, armour (eight seconds as a ghost: straight through traffic, people and barriers). */
+const PK_N = 4, pks = [], PK_KIND = { nitro: { hex: 0x2f8cff, em: 0x1a6dff, ring: 0x4fb0ff }, gold: { hex: 0xffc21a, em: 0xff9a00, ring: 0xffd24a }, shield: { hex: 0x35e08a, em: 0x10b060, ring: 0x6dffb0 }, armor: { hex: 0xc070ff, em: 0x8a30ff, ring: 0xd9a8ff } };
+let pkShield = 0, pkGhost = 0, pkGhostOwn = false, pkBuffTxt = '';
+{ const g = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 10), cap = new THREE.CylinderGeometry(0.09, 0.14, 0.14, 8).translate(0, 0.38, 0), m2 = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.4, metalness: 0.7 }),
+    shG = new THREE.CylinderGeometry(0.36, 0.2, 0.12, 6).rotateX(Math.PI / 2), arG = new THREE.OctahedronGeometry(0.36, 0), rg = new THREE.RingGeometry(0.55, 0.72, 20).rotateX(-Math.PI / 2);
+  for (let i = 0; i < PK_N; i++) { const o = new THREE.Group(), can = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2f8cff, emissive: 0x1a6dff, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.5 }), ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x4fb0ff, transparent: true, opacity: 0.55, depthWrite: false }));
+    const body = new THREE.Mesh(g, m), top = new THREE.Mesh(cap, m2), sh = new THREE.Mesh(shG, m), ar = new THREE.Mesh(arG, m); can.add(body, top, sh, ar); can.rotation.z = 0.35; can.position.y = 0.75; ring.position.y = 0.05; o.add(can, ring); o.visible = false; scene.add(o); pks.push({ o, can, m, ring, body, top, sh, ar, kind: 'nitro', on: false, s: 0, x: 0, t: i * 4 + 6 }); } }
+function pkLook(q, kind) { const K = PK_KIND[kind]; q.kind = kind; q.m.color.setHex(K.hex); q.m.emissive.setHex(K.em); q.ring.material.color.setHex(K.ring); const can = kind === 'nitro' || kind === 'gold'; q.body.visible = q.top.visible = can; q.sh.visible = kind === 'shield'; q.ar.visible = kind === 'armor'; q.can.rotation.z = can ? 0.35 : 0; q.o.scale.setScalar(kind === 'nitro' ? 1 : 1.25); }
+function pkGhostEnd() { pkGhost = 0; if (pkGhostOwn) { pkGhostOwn = false; cheat.ghost = false; applyPaint(); player.invuln = Math.max(player.invuln, 1.2); } }
 function updatePickups(dt) { const p = player, playing = state === 'play', t = performance.now() * 0.001;
   { const pl = weather.plane; if (pl && pl.visible) needPlanes(); if (pl && planeKinds.length) { if (pl.visible && !planeWas) { const k = Math.floor(Math.random() * planeKinds.length); planeKinds.forEach((q, i) => { q.visible = i === k; }); } planeWas = pl.visible; } }
+  if (state === 'menu' || state === 'loading' || state === 'countdown') { pkShield = 0; if (pkGhost > 0) pkGhostEnd(); }
+  if (playing && pkGhost > 0) { pkGhost -= dt; if (pkGhost <= 0) { pkGhostEnd(); banner('HẾT TÀNG HÌNH', 'bad', 0.9); } }
+  { const txt = (pkShield > 0 ? '⛨ ' + tr('KHIÊN') + ' ×' + pkShield : '') + (pkShield > 0 && pkGhost > 0 ? '   ' : '') + (pkGhost > 0 ? '◈ ' + tr('TÀNG HÌNH') + ' ' + Math.ceil(pkGhost) + 's' : ''); if (txt !== pkBuffTxt) { pkBuffTxt = txt; const e = $('buffs'); e.textContent = txt; e.style.opacity = txt ? 1 : 0; } }
   for (const q of pks) {
     if (!playing || !world) { if (state === 'menu' || state === 'loading') { q.on = false; q.o.visible = false; } continue; }
     const ds = q.on ? (T.OPEN ? q.s - p.s : T.wrap(q.s - p.s)) : 0;
-    if (!q.on || ds < -40 || ds > 900) { q.on = false; q.o.visible = false; q.t -= dt; if (q.t > 0) continue; q.t = rand(9, 22); const s = p.s + rand(240, 560); if (T.OPEN && s > T.LENGTH - 120) continue; const x = rand(-HALF + 1.2, HALF - 1.2); if (inZone(s, x, 6)) continue; q.s = s; q.x = x; q.on = true; q.o.visible = true; T.frame(s, f3); q.o.position.copy(f3.pos).addScaledVector(f3.right, x); continue; }
+    if (!q.on || ds < -40 || ds > 900) { q.on = false; q.o.visible = false; q.t -= dt; if (q.t > 0) continue; q.t = rand(9, 22); const s = p.s + rand(240, 560); if (T.OPEN && s > T.LENGTH - 120) continue; const x = rand(-HALF + 1.2, HALF - 1.2); if (inZone(s, x, 6)) continue; q.s = s; q.x = x; q.on = true; q.o.visible = true; T.frame(s, f3); q.o.position.copy(f3.pos).addScaledVector(f3.right, x);
+      /* out of 100 canisters: about 84 blue, 9 gold, 5 shields, 2 armour */
+      const r = Math.random(); pkLook(q, r < 0.02 ? 'armor' : r < 0.07 ? 'shield' : r < 0.16 ? 'gold' : 'nitro'); continue; }
     q.can.rotation.y = t * 2.4; q.can.position.y = 0.75 + Math.sin(t * 3 + q.s) * 0.1;
-    if (p.mode === 'ride' && Math.abs(ds) < 1.7 && Math.abs(q.x - p.x) < 1.15 && (p.jy || 0) < 1.2) { q.on = false; q.o.visible = false; q.t = rand(9, 22); p.nitro = Math.min(1, p.nitro + 0.25); audio.coin(); sparkAt(q.s, q.x, 0.8, 16, 0x4fb0ff, 6, 0.5, p.v * 0.6); banner('+NITRO', 'good', 0.6); }
+    if (p.mode === 'ride' && Math.abs(ds) < 1.7 + Math.max(0, p.v - 60) * 0.02 && Math.abs(q.x - p.x) < 1.15 && (p.jy || 0) < 1.2) { q.on = false; q.o.visible = false; q.t = rand(9, 22); const K = PK_KIND[q.kind]; audio.coin(); sparkAt(q.s, q.x, 0.8, q.kind === 'nitro' ? 16 : 30, K.ring, 6, 0.5, p.v * 0.6);
+      if (q.kind === 'nitro') { p.nitro = Math.min(1, p.nitro + 0.25); banner('+NITRO', 'good', 0.6); }
+      else if (q.kind === 'gold') { p.nitro = 1; nitroBurst = 1; flash(); banner('NITRO VÀNG: ĐẦY BÌNH!', 'good', 1.2); }
+      else if (q.kind === 'shield') { pkShield = 3; flash(); banner('KHIÊN: 3 LẦN VA CHẠM KHÔNG TÉ', 'good', 1.4); }
+      else { pkGhost = 8; if (!cheat.ghost) { pkGhostOwn = true; cheat.ghost = true; if (window.__ghostOn) window.__ghostOn(); } flash(); banner('GIÁP TÀNG HÌNH: 8 GIÂY XUYÊN MỌI THỨ', 'good', 1.4); } }
   } }
 // roadworks: the parked machine becomes one of the uploaded lorries once those have loaded
 function dressZones() { const list = vehScenes.truck; if (!world || !list || !list.length) return; world.zones.forEach((z, i) => { if (!z.veh || z.vm) return; const fit = list.filter((q) => q.halfLen < 5.5); if (!fit.length) return; const vs = fit[i % fit.length], m = vs.scene.clone(true); m.position.copy(z.veh.position); m.rotation.y = z.veh.rotation.y; z.veh.visible = false; world.root.add(m); z.vm = m; z.beacon.y = z.veh.position.y + vs.top + 0.25; }); }
@@ -2708,10 +2751,12 @@ const NET = (() => {
     api.leaderboard(m.id, lapsOf(m), 20).then((d) => { const L = (d && d.entries) || []; el.innerHTML = '<h3>' + tr('BẢNG XẾP HẠNG') + ' · ' + m.name + (d && d.laps ? ' · ' + d.laps + ' ' + tr('vòng') : '') + '</h3>' + (L.length ? '<ol>' + L.map((q) => '<li><b>' + q.position + '</b><span>' + String(q.display_name || '').replace(/[&<>"]/g, '') + '</span><i>' + fmtT(q.time_ms / 1000) + '</i></li>').join('') + '</ol>' : '<p>' + tr('Chưa có ai lập thành tích trên map này.') + '</p>'); })
       .catch((e) => { el.innerHTML = '<h3>' + tr('BẢNG XẾP HẠNG') + '</h3><p>' + (e.code === 'NET' ? tr('Không kết nối được máy chủ.') : (e.message || '')) + '</p>'; }); };
   const openShop = () => { if (!API.on) return; api.catalog().then((d) => { useCatalog(d && d.items); if (!$('ovShop').hidden) renderShop(); }).catch(() => {}); if (live()) chain = chain.then(() => pull().catch(() => {})); };
-  const noCheat = () => API.on && API.features.cheat === false;
+  /* test tools: off for everyone when the server says so, except an account the server itself marks as admin (profile: role 'admin', is_admin, or can_cheat) */
+  const isAdmin = () => { const u = API.signedIn && API.user; return !!(u && ((u.features && u.features.cheat === true) || u.is_admin === true || u.can_cheat === true || u.role === 'admin' || (Array.isArray(u.roles) && u.roles.includes('admin')))); };
+  const noCheat = () => API.on && API.features.cheat === false && !isAdmin();
   /* connection light beside the account button: green = the server answered quickly, yellow = checking or slow, red = no answer */
   let pingMs = -1, pingAt = 0, pingBusy = false, pingRedo = false;
-  const dot = (cls, tip) => { const e = $('netDot'); e.hidden = false; e.className = cls; e.title = tip; };
+  const dot = (cls, tip) => { for (const id of ['netDot', 'netDotH']) { const e = $(id); e.hidden = false; e.className = cls; e.title = tip; } };
   const ping = async (loud) => { if (!API.on || pingBusy) return; pingBusy = true; if (pingMs < 0) dot('wait', tr('Đang kiểm tra kết nối…')); const t0 = performance.now();
     try { await api.ping(); pingMs = Math.round(performance.now() - t0);
       /* the browser's own timing of that request leaves out time this page spent busy drawing, so prefer it when it is there */
@@ -2759,7 +2804,7 @@ const NET = (() => {
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v79';
+const BUILD_TAG = 'v83';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
@@ -3006,7 +3051,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
+    manual: (m) => { manual = m; }, bf: () => [bfN, +bfT.toFixed(2), bfWas, pNext], pks, pkLook, pk: () => [pkShield, +pkGhost.toFixed(1), cheat.ghost], spill, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
