@@ -939,7 +939,7 @@ function reward(pos, n) {
 }
 /* ---- career: maps open in order, every fourth one is guarded by a boss ---- */
 const isBossMap = (m) => !m.mode && MAPS.findIndex((q) => q.id === m.id) % 4 === 3;
-const unlocked = (i) => save.unlockAll || i < 2 || (save.best[MAPS[i - 1].id] | 0) > 0 && save.best[MAPS[i - 1].id] <= 3;
+const unlocked = (i) => save.unlockAll || i < 2 || !!MAPS[i].open || (save.best[MAPS[i - 1].id] | 0) > 0 && save.best[MAPS[i - 1].id] <= 3;
 /* ---- missions: three per race, paid out at the flag ---- */
 let missions = [];
 function rollMissions() {
@@ -2691,7 +2691,7 @@ const NET = (() => {
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v73';
+const BUILD_TAG = 'v74';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
