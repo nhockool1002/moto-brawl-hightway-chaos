@@ -178,6 +178,8 @@ const audio = {
       [this.gf, this.gg] = loop('lowpass', 320, 0.8);       // weather wind
       this.so = c.createOscillator(); this.so.type = 'sawtooth'; this.sg = c.createGain(); this.sg.gain.value = 0;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; this.so.connect(lp); lp.connect(this.sg); this.sg.connect(this.sfx); this.so.start();
+      /* the ambulance has its own voice: a slow rising and falling wail, unlike the police two-tone */
+      this.ao = c.createOscillator(); this.ao.type = 'square'; this.ag = c.createGain(); this.ag.gain.value = 0; const lp2 = c.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 1800; this.ao.connect(lp2); lp2.connect(this.ag); this.ag.connect(this.sfx); this.ao.start();
       setInterval(() => this.musicTick(this.mode), 50);
       if (c.state !== 'running') { const pr = c.resume(); if (pr && pr.catch) pr.catch(() => {}); }
     } catch (e) { this.ctx = null; }
@@ -243,6 +245,11 @@ const audio = {
   click() { this.tone(880, 660, 0.05, 0.18, 'triangle'); },
   nitroOn() { this.burst(0.5, 300, 4000, 0.7, 'bandpass', 1.2); this.tone(200, 900, 0.35, 0.3, 'sawtooth', 0, null, 0, 3000); },
   nitroEmpty() { this.tone(300, 140, 0.18, 0.25, 'square', 0, null, 0, 1500); },
+  amb(on, vol) {
+    if (!this.ctx || !this.ao) return; const t = this.ctx.currentTime, u = (t * 0.42) % 1, tri = u < 0.5 ? u * 2 : 2 - u * 2;
+    this.ao.frequency.setTargetAtTime(640 + 720 * tri, t, 0.05);
+    this.ag.gain.setTargetAtTime(on ? 0.11 * vol : 0, t, 0.12);
+  },
   siren(on, vol) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.so.frequency.setTargetAtTime(Math.floor(t * 2.2) % 2 ? 660 : 880, t, 0.04);
@@ -466,9 +473,9 @@ for (let i = 0; i < NCMAX; i++) {
 // Shape in metres along the truck (rel = distance ahead of its centre): steps from the tail up to RT, then a flat platform to the nose.
 const RAMP = { HL: 3.39, HW: 1.23, H: 3.55, R0: -3.75, RT: 1.15, VMIN: 6, VYMAX: 9.5 };
 /* uploaded vehicle models, used in place of the built-in shapes; several models share one kind of traffic */
-const VEH = { taxi: ['v_tx1', 'v_tx2', 'v_tx3'], sedan: ['v_atomic'], hatch: ['v_sport', 'v_gt3'], tuk: ['v_tuk'], suv: ['v_suv1', 'v_suv2', 'v_suv3', 'v_suv4', 'v_suv5', 'v_suv6', 'v_rapr'], van: ['v_van1', 'v_van2', 'v_van3', 'v_van4', 'v_van5'], truck: ['v_trk1', 'v_trk2', 'v_trk3', 'v_trk4', 'v_trk5', 'v_semi'], amb: ['v_amb'], bus: ['v_bus1', 'v_bus2', 'v_bus3', 'v_bus4'] }, vehScenes = {};
+const VEH = { taxi: ['v_tx1', 'v_tx2', 'v_tx3'], sedan: ['v_atomic'], hatch: ['v_sport', 'v_gt3'], tuk: ['v_tuk'], suv: ['v_suv1', 'v_suv2', 'v_suv3', 'v_suv4', 'v_suv5', 'v_suv6', 'v_rapr'], van: ['v_van1', 'v_van2', 'v_van3', 'v_van4', 'v_van5'], truck: ['v_trk1', 'v_trk2', 'v_trk3', 'v_trk4', 'v_trk5', 'v_semi'], amb: ['v_am1', 'v_am2', 'v_am3', 'v_am4'], bus: ['v_bus1', 'v_bus2', 'v_bus3', 'v_bus4'] }, vehScenes = {};
 let stairsScene = null;
-const FITL = { v_tx1: 4.8, v_tx2: 4.6, v_tx3: -4.4, v_gt3: 4.7, v_rapr: -5.9, v_pol1: 4.7, v_pol2: 4.4, v_pol3: 4.8, v_suv1: 4.6, v_suv2: 4.7, v_suv3: 4.4, v_suv4: 4.5, v_suv5: -4.5, v_suv6: 4.7, v_van1: 4.4, v_van2: -4.7, v_van3: 5.5, v_van4: 4.8, v_van5: 4.4, v_bus1: 10.5, v_bus2: -10.5, v_bus3: 7, v_bus4: 11.5, v_trk1: 8.6, v_trk2: 8.3, v_trk3: 7.4, v_trk4: 9.5, v_trk5: 8.5 }; // models that do not come in metres are sized to a real length
+const FITL = { v_am1: -5.4, v_am2: -5.0, v_am3: 6.4, v_am4: -6.0, v_tx1: 4.8, v_tx2: 4.6, v_tx3: -4.4, v_gt3: 4.7, v_rapr: -5.9, v_pol1: 4.7, v_pol2: 4.4, v_pol3: 4.8, v_suv1: 4.6, v_suv2: 4.7, v_suv3: 4.4, v_suv4: 4.5, v_suv5: -4.5, v_suv6: 4.7, v_van1: 4.4, v_van2: -4.7, v_van3: 5.5, v_van4: 4.8, v_van5: 4.4, v_bus1: 10.5, v_bus2: -10.5, v_bus3: 7, v_bus4: 11.5, v_trk1: 8.6, v_trk2: 8.3, v_trk3: 7.4, v_trk4: 9.5, v_trk5: 8.5 }; // models that do not come in metres are sized to a real length
 // bounds of what is actually drawn: stray helper lines and empties in a file must not size or lift the model
 function meshBox(root) { root.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); root.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } }); return b; }
 function prepModel(g, len) { let sc = g.scene; bakeSkins(sc); if (!sc.parent) { sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1); } mergeByMaterial(sc); if (len) { sc.updateMatrixWorld(true); const b0 = meshBox(sc), s0 = b0.getSize(new THREE.Vector3()), k = Math.abs(len) / Math.max(s0.x, s0.z, 1e-6), w = new THREE.Group(); sc.position.set(-(b0.min.x + b0.max.x) / 2, -b0.min.y, -(b0.min.z + b0.max.z) / 2); const t = new THREE.Group(); t.add(sc); t.scale.setScalar(k); if (s0.x > s0.z) t.rotation.y = Math.PI / 2; if (len < 0) t.rotation.y += Math.PI; w.add(t); w.updateMatrixWorld(true); sc = w; }
@@ -476,12 +483,17 @@ function prepModel(g, len) { let sc = g.scene; bakeSkins(sc); if (!sc.parent) { 
 const VEH_FIRST = ['v_tx2', 'v_atomic', 'v_sport', 'v_suv1', 'v_van5', 'v_bus1', 'v_trk3']; // the lightest of each kind: enough to fill the road while the rest arrive
 for (const t of Object.keys(VEH)) for (const f of VEH[t]) GL.load(f + '.json', (g) => { { const vs = prepModel(g, FITL[f]); vs.f = f; (vehScenes[t] || (vehScenes[t] = [])).push(vs); } if ((t === 'tuk' || t === 'amb') && !CAR_TYPES.includes(t)) CAR_TYPES.push(t); for (const c of cars) if (c.type === t && !c.ramp && !c.model) wearModel(c); if (t === 'truck') dressZones(); if (t === 'taxi' || t === 'bus') placeStops(); }, undefined, (e) => { window.__vehErr = t + ': ' + String(e && (e.stack || e.message || e)).slice(0, 300); }, VEH_FIRST.includes(f) ? 0 : ['v_gt3', 'v_rapr', 'v_bus4', 'v_suv5', 'v_bus3', 'v_trk4', 'v_trk5'].includes(f) ? 6 : 4);
 GL.load('v_stairs.json', (g) => { stairsScene = prepModel(g); }, undefined, () => {}, 2);
-function wearModel(c) { const list = !c.ramp && vehScenes[c.type], vs = list && list.length ? pick(list) : null; if (c.model) { c.grp.remove(c.model); c.model = null; } if (!vs) return; c.model = vs.scene.clone(true); c.grp.add(c.model); c.paint.visible = c.detail.visible = false; c.halfLen = vs.halfLen; c.halfW = vs.halfW; c.top = vs.top; }
+let ambNearG = 1e9;
+/* which ambulance suits where: the wartime one out in the country and on the passes, the boxy van and the modern one in town, the long white one by the sea */
+const AMB_BY = { rural: ['v_am1'], pass: ['v_am1', 'v_am4'], coast: ['v_am4', 'v_am2'], city: ['v_am2', 'v_am3'], bridge: ['v_am3', 'v_am4'] };
+function wearModel(c) { let list = !c.ramp && vehScenes[c.type]; if (list && c.type === 'amb' && world) { const want = AMB_BY[world.biomeAt(player.s + 250)] || [], fit = list.filter((q) => want.includes(q.f)); if (fit.length) list = fit; } const vs = list && list.length ? pick(list) : null; if (c.model) { c.grp.remove(c.model); c.model = null; } if (!vs) return; c.model = vs.scene.clone(true); c.grp.add(c.model); c.paint.visible = c.detail.visible = false; c.halfLen = vs.halfLen; c.halfW = vs.halfW; c.top = vs.top; }
 function dressCar(c, forced) {
   const ramp = !forced && !!stairsScene && c.dir > 0 && Math.random() < 0.17 && !cars.some((o) => o !== c && o.ramp && o.on);
   c.ramp = ramp; c.told = false; c.paint.visible = c.detail.visible = !ramp; if (c.rampG) c.rampG.visible = ramp;
   if (ramp) { if (!c.rampG) { c.rampG = stairsScene.scene.clone(true); c.grp.add(c.rampG); } c.type = 'ramp'; c.halfLen = RAMP.HL; c.halfW = RAMP.HW; c.lane = pick([1.7, 5.1]); c.x = c.lane; c.v = c.vv = rand(9.5, 12.5); wearModel(c); return; }
   let type = forced || pick(CAR_TYPES);
+  /* an ambulance is an event, not ordinary traffic: one at a time, and only now and then */
+  if (!forced && type === 'amb' && (cars.some((o) => o !== c && o.on && o.amb) || Math.random() > 0.4)) type = pick(CAR_TYPES.filter((t) => t !== 'amb'));
   if (!forced && VEH[type] && !vehScenes[type]) { const ready = Object.keys(vehScenes); if (ready.length) type = pick(ready); } // never fall back to the old shape once any model is in
   const g = M.carGeometry(type === 'tuk' ? 'hatch' : type === 'amb' ? 'van' : type);
   c.type = type; c.halfLen = g.halfLen; c.halfW = g.halfW;
@@ -492,6 +504,7 @@ function dressCar(c, forced) {
   c.lane = c.dir * (big ? 5.1 : pick([1.7, 5.1])); c.x = c.lane + rand(-0.2, 0.2);
   c.v = c.vv = big ? rand(11, 15) : rand(13, 21);
   if (type === 'tuk') { c.lane = c.dir * 5.1; c.x = c.lane + rand(-0.2, 0.2); c.v = c.vv = rand(8.5, 11.5); }
+  c.amb = type === 'amb'; if (c.amb) { c.lane = c.dir * pick([1.7, 5.1]); c.x = c.lane; c.v = c.vv = rand(31, 37); c.ambT = rand(1.5, 4); c.top = 2.6; }
   wearModel(c);
 }
 const inZone = (s, x, pad = 0) => { if (!world) return null; const sm = ((s % T.LENGTH) + T.LENGTH) % T.LENGTH; for (const z of world.zones) if (sm > z.s0 - pad && sm < z.s1 + pad && Math.abs(x - z.xc) < z.hw + 0.3) return z; return null; };
@@ -503,7 +516,7 @@ function spawnCar(c, a, b) {
   }
   c.prevDs = c.s - player.s; c.honked = false;
   // surprises, all rare: a drunk driver, a car that will turn at the next junction, a sudden stop to let someone cross
-  c.drunk = Math.random() < 0.045; c.ph = Math.random() * 6.28; c.warned = false; c.wantTurn = !c.drunk && c.type !== 'bus' && Math.random() < 0.09 ? (Math.random() < 0.5 ? 1 : -1) : 0; c.turn = 0; c.yawX = 0; c.ram = null; c.wreckT = 0; c.unw = false; c.wy = 0; c.stopT = 0; c.evT = rand(8, 30); c.blink = 0; c.braking = false;
+  c.drunk = !c.amb && Math.random() < 0.045; c.ph = Math.random() * 6.28; c.warned = false; c.wantTurn = !c.drunk && !c.amb && c.type !== 'bus' && Math.random() < 0.09 ? (Math.random() < 0.5 ? 1 : -1) : 0; c.turn = 0; c.yawX = 0; c.ram = null; c.wreckT = 0; c.unw = false; c.wy = 0; c.stopT = 0; c.evT = rand(8, 30); c.blink = 0; c.braking = false;
 }
 const copCar = M.makePolice();
 const copMoto = (() => {
@@ -1933,12 +1946,21 @@ function updateCars(dt) {
     } else {
       for (const cr of world.crosses) {
         const d = T.wrap(cr.s - sm) * c.dir; if (d < -2 || d > 60) continue;
-        if (!c.drunk && redLight(cr) && d > 7 && d < 42) vT = Math.min(vT, Math.max(0, d - 9.5) * 0.9); // stop at the line on red
+        if (!c.drunk && !c.amb && redLight(cr) && d > 7 && d < 42) vT = Math.min(vT, Math.max(0, d - 9.5) * 0.9); // stop at the line on red
         if (c.wantTurn) { const side = c.wantTurn * c.dir; if (cr.sides.includes(side)) { c.blink = side; vT = Math.min(vT, 5 + d * 0.35); if (d < 1.6) { c.turn = side; c.wantTurn = 0; } } }
       }
       if (c.stopT > 0) { c.stopT -= dt; vT = 0; }
-      else if (playing && c.dir > 0 && !c.drunk) { const d = c.s - p.s; if (d > 25 && d < 150 && world.biomeAt(c.s) === 'city') { c.evT = (c.evT ?? rand(8, 30)) - dt; if (c.evT <= 0) { c.evT = rand(14, 40); if (Math.random() < 0.4) c.stopT = rand(2.2, 4); } } }
+      else if (playing && c.dir > 0 && !c.drunk && !c.amb) { const d = c.s - p.s; if (d > 25 && d < 150 && world.biomeAt(c.s) === 'city') { c.evT = (c.evT ?? rand(8, 30)) - dt; if (c.evT <= 0) { c.evT = rand(14, 40); if (Math.random() < 0.4) c.stopT = rand(2.2, 4); } } }
       if (c.drunk) { tx = clamp(c.lane + Math.sin(raceTime * 0.85 + c.ph) * 2.5 + Math.sin(raceTime * 0.33 + c.ph * 2) * 1.7, -HALF + 1.2, HALF - 1.2); vT *= 0.9 + 0.35 * Math.sin(raceTime * 0.5 + c.ph); const d = (c.s - p.s); if (playing && !c.warned && d > 0 && d < 75) { c.warned = true; banner('XE CHẠY ẨU PHÍA TRƯỚC!', 'bad', 1.1); audio.horn(); } }
+    }
+    if (c.amb && !c.turn && !(c.wreckT > 0)) {
+      /* ambulance: flat out, straight through red lights, and it will not sit behind anyone - it swings into whichever lane is clear, the oncoming one included, without warning */
+      c.ambT -= dt; const own = [c.dir * 1.7, c.dir * 5.1], all = own.concat([-c.dir * 1.7]);
+      const blocked = (lane) => { for (let j = 0; j < NC; j++) { const o = cars[j]; if (o === c || !o.on) continue; const g = (T.OPEN ? o.s - c.s : T.wrap(o.s - c.s)) * c.dir; if (Math.abs(o.x - lane) < 1.9 && g > -6 && g < (o.dir === c.dir ? 38 : 95)) return true; } return false; };
+      if (blocked(c.lane)) { const free = all.filter((l) => l !== c.lane && !blocked(l)); if (free.length) { c.lane = free[0]; c.ambT = rand(1.2, 2.5); } else vT = Math.min(vT, 14); }
+      else if (c.ambT <= 0) { c.ambT = rand(2.5, 6); const opts = (Math.random() < 0.25 ? all : own).filter((l) => l !== c.lane && !blocked(l)); if (opts.length) c.lane = pick(opts); }
+      if (c.lane * c.dir < 0 && (c.ambT <= 0 || blocked(c.lane))) { const back = own.filter((l) => !blocked(l)); if (back.length) c.lane = back[0]; }
+      tx = c.lane; vT = Math.max(vT, blocked(c.lane) ? 14 : c.vv);
     }
     for (const q of cows) if (q.on) { const d = (q.s - c.s) * c.dir; if (d > 0 && d < c.halfLen + 22 && Math.abs(q.x - c.x) < (q.hl || 0) + 2.6) { vT = Math.min(vT, q.hl > 5 ? 0 : 8); tx = clamp(q.x + (c.x >= q.x ? 1 : -1) * ((q.hl || 0) + 3.2), -HALF + 1.2, HALF - 1.2); } } // traffic eases round the tiger
     for (const q of movers) if (q.on && q.dir === c.dir) { const d = (q.s - c.s) * c.dir; if (d > -c.halfLen - 2 && d < c.halfLen + 14 && Math.abs(q.x - c.x) < c.halfW + 0.9) { tx -= c.dir * 0.9; if (d > 0 && d < c.halfLen + 4 && Math.abs(q.x - c.x) < c.halfW + 0.35) vT = Math.min(vT, q.v); } }
@@ -1951,7 +1973,7 @@ function updateCars(dt) {
     for (const q of peds) if (q.on && (!q.jog || q.crossing)) { const d = (q.s - c.s) * c.dir; if (d > 0 && d < c.halfLen + 13 && Math.abs(q.x - c.x) < 2.4) vT = 0; }
     if (p.mode !== 'ride') { for (const [qs, qx] of [[p.s, p.x], [p.bs, p.bx]]) { const d = (qs - c.s) * c.dir; if (d > -c.halfLen - 1 && d < c.halfLen + 16 && Math.abs(qx - c.x) < 2.3) vT = 0; } }
     for (const q of dogs) if (q.on) { const d = (q.s - c.s) * c.dir; if (d > 0 && d < c.halfLen + 9 && Math.abs(q.x - c.x) < 2.0) vT = Math.min(vT, 4); }
-    if (!c.turn) { c.v = damp(c.v, vT, vT < c.v ? 2.6 : 0.8, dt); c.x = damp(c.x, tx, c.drunk ? 0.9 : 1.3, dt); c.s += c.dir * c.v * dt; }
+    if (!c.turn) { c.v = damp(c.v, vT, vT < c.v ? 2.6 : c.amb ? 1.7 : 0.8, dt); c.x = damp(c.x, tx, c.drunk ? 0.9 : c.amb ? 2.6 : 1.3, dt); c.s += c.dir * c.v * dt; }
     const ds = c.s - p.s, dx = c.x - p.x;
     if (playing) {
       if (p.mode === 'ride' && p.invuln <= 0 && Math.abs(ds) < c.halfLen + 0.85 && Math.abs(dx) < c.halfW + 0.36 && c !== p.rampC && (p.jy || 0) < (c.ramp ? 0.7 : (c.top || 1.5) + 0.1)) {
@@ -2333,12 +2355,16 @@ function present(dt) {
     }
   }
   lod.instanceMatrix.needsUpdate = true;
-  const night = world.night;
+  const night = world.night; ambNearG = 1e9;
   for (let i = 0; i < NC; i++) {
     const c = cars[i];
     T.frame(c.s, f1);
     c.grp.position.copy(f1.pos).addScaledVector(f1.right, c.x);
     c.grp.rotation.y = -f1.h + (c.dir < 0 ? Math.PI : 0) + (c.yawX || 0);
+    if (c.amb && c.on) { const ph = Math.floor(performance.now() / 140) % 4, px = c.grp.position.x, pz = c.grp.position.z, y = (c.top || 2.4) + 0.25, k = night ? 1 : 1.6;
+      if (ph < 2) glow(px + f1.right.x * 0.55, y, pz + f1.right.z * 0.55, 2.6 * k, 0.1, 0.1); else glow(px - f1.right.x * 0.55, y, pz - f1.right.z * 0.55, 0.15, 0.3, 2.8 * k);
+      if (ph % 2 === 0) { const L = c.halfLen * c.dir; glow(px + f1.fwd.x * L, 1.0, pz + f1.fwd.z * L, 1.6 * k, 1.6 * k, 1.8 * k); }
+      const dA = Math.abs(T.OPEN ? c.s - player.s : T.wrap(c.s - player.s)); if (dA < ambNearG) ambNearG = dA; }
     if (c.braking || c.blink) for (const sd of [-0.62, 0.62]) {
       const fx = c.grp.position.x + f1.right.x * sd, fz = c.grp.position.z + f1.right.z * sd, L = c.halfLen * c.dir;
       if (c.braking) glow(fx - f1.fwd.x * L, 0.9, fz - f1.fwd.z * L, 1.5, 0.06, 0.04);
@@ -2457,6 +2483,7 @@ function tick(now) {
   if (HD && TOUCH && state === 'play' && !DEBUG) { slowT = real > 0.042 ? slowT + real : Math.max(0, slowT - real * 2); if (slowT > 4 && DPR > 1.25) { slowT = 0; DPR = Math.max(1.25, DPR - 0.5); renderer.setPixelRatio(DPR); if (composer) composer.setPixelRatio(DPR); resize(); if (DPR <= 1.25) { save.gfx = 'std'; persist(); } banner('GIẢM ĐỘ PHÂN GIẢI CHO MƯỢT', '', 1.4); } }
   audio.engine(player.v / VMAX, state === 'play' || state === 'countdown', player.boost && state === 'play');
   audio.mode = state === 'play' || state === 'countdown' ? 'race' : 'menu';
+  audio.amb(ambNearG < 240 && state === 'play', clamp(1 - ambNearG / 240, 0.08, 1));
   audio.siren(cop.on && (cop.state === 'chase' || cop.state === 'oncoming' || cop.state === 'uturn') && (state === 'play'), clamp(1 - Math.abs(player.s - cop.s) / 120, 0.15, 1));
   draw();
   if (DEBUG) {
@@ -2552,6 +2579,10 @@ function drawDash(c, W, H, style, d) {
   c.restore();
 }
 let shopTab = 'bike';
+/* pictures of the bikes and riders for the shop and inventory cards: one small script of ready-made images, fetched the first time either screen opens */
+const TH_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; let thAsked = false;
+const thSrc = (k) => (self.__TH && self.__TH[k]) || TH_BLANK;
+function needThumbs() { if (thAsked) return; thAsked = true; const sc = document.createElement('script'); sc.src = 'th.js?b=' + BUILD_ID; sc.onload = () => { if (!$('ovShop').hidden) renderShop(); }; document.head.appendChild(sc); }
 function renderShop() {
   $('sCoins').textContent = save.coins; $('mCoins').textContent = save.coins;
   const coin = (n) => `<span class="coin"></span>${n}`, can = (n) => (save.coins < n ? 'disabled' : '');
@@ -2560,18 +2591,18 @@ function renderShop() {
   if (shopTab === 'bike') {
     const bar = (lbl, v) => `<div class="st"><span>${lbl}</span><i><b style="width:${clamp(v, 8, 100).toFixed(0)}%"></b></i></div>`;
     h += '<h4 class="sec">KIỂU XE</h4><div class="cards">' + BIKES.map((q) => { const own = !!save.bikes[q.id] || q.price === 0, eq = save.style === q.id;
-      return `<button class="card ${eq ? 'eq' : own ? 'own' : ''}" data-bike="${q.id}" ><h3>${q.name}</h3><p>${q.desc}</p>${bar('Tốc độ', 78 + q.v * 5)}${bar('Độ bền', 55 + q.hp * 1.4)}${bar('Bẻ lái', q.steer * 68)}${bar('Đường xấu', 30 + q.rough * 450)}<em>${eq ? '✓ ĐANG DÙNG' : own ? 'CHỌN' : coin(q.price)}</em><span class="pv" data-pv="${q.id}">XEM 3D</span></button>`; }).join('') + '</div>';
+      return `<button class="card ${eq ? 'eq' : own ? 'own' : ''}" data-bike="${q.id}" ><img class="th" src="${thSrc('b_' + q.id)}" alt="" width="360" height="214"><h3>${q.name}</h3><p>${q.desc}</p>${bar('Tốc độ', 78 + q.v * 5)}${bar('Độ bền', 55 + q.hp * 1.4)}${bar('Bẻ lái', q.steer * 68)}${bar('Đường xấu', 30 + q.rough * 450)}<em>${eq ? '✓ ĐANG DÙNG' : own ? 'CHỌN' : coin(q.price)}</em></button>`; }).join('') + '</div>';
     h += '<h4 class="sec">MÀU XE</h4><div class="sws">' + `<button class="sw stk ${save.paint === 'stock' ? 'eq' : 'own'}" data-paint="stock" title="Màu gốc" aria-label="Màu gốc">${save.paint === 'stock' ? '✓' : 'GỐC'}</button>` + PAINTS.map((q) => { const own = !!save.paints[q.id], eq = save.paint === q.id; return `<button class="sw ${eq ? 'eq' : own ? 'own' : ''}" data-paint="${q.id}" title="${q.name}" aria-label="${q.name}" style="background:#${q.hex.toString(16).padStart(6, '0')}" ${!own && save.coins < q.price ? 'disabled' : ''}>${own ? (eq ? '✓' : '') : q.price}</button>`; }).join('') + '</div><p class="hint">Màu gốc giữ nguyên màu của mô hình xe. Sport R150, Sport R600 và Côn tay EX 150 luôn dùng màu gốc.</p>';
     h += '<h4 class="sec">MÀU ÁO GIÁP TAY ĐUA</h4><div class="sws">' + SUITS.map((q) => { const own = !!save.suits[q.id] || q.price === 0, eq = (save.suit || 'stock') === q.id; return `<button class="sw ${q.id === 'stock' ? 'stk ' : ''}${eq ? 'eq' : own ? 'own' : ''}" data-suit="${q.id}" title="${q.name}" aria-label="${q.name}" style="background:#${q.hex.toString(16).padStart(6, '0')}" ${!own && save.coins < q.price ? 'disabled' : ''}>${own ? (eq ? '✓' : q.id === 'stock' ? 'GỐC' : '') : q.price}</button>`; }).join('') + '</div>';
     h += '<h4 class="sec">ĐỒNG HỒ TỐC ĐỘ</h4><div class="cards">' + DASHES.map((q) => { const own = !!save.dashes[q.id] || q.price === 0, eq = save.dash === q.id; return `<button class="card dz ${eq ? 'eq' : own ? 'own' : ''}" data-dash="${q.id}" ${!own && save.coins < q.price ? 'disabled' : ''}><canvas width="304" height="176" data-prev="${q.id}"></canvas><h3>${q.name}</h3><em>${eq ? '✓ ĐANG DÙNG' : own ? 'CHỌN' : coin(q.price)}</em></button>`; }).join('') + '</div>';
   } else if (shopTab === 'char') {
     h += '<h4 class="sec">NHÂN VẬT · MUA MỘT LẦN, CHỌN LÀM TAY ĐUA CHÍNH</h4><div class="cards">' + CHARS.map((q) => { const own = !!save.chars[q.id] || q.price === 0, eq = save.char === q.id;
-      return `<button class="card ${eq ? 'eq' : own ? 'own' : ''}" data-chr="${q.id}"><h3>${q.name}</h3><em>${eq ? '✓ ĐANG DÙNG' : own ? 'CHỌN' : coin(q.price)}</em><span class="pv" data-pv="c:${q.id}">XEM 3D</span></button>`; }).join('') + '</div><p class="hint">Mỗi nhân vật có vóc dáng riêng: tư thế ngồi được tính lại theo chiều dài tay chân của từng người trên từng mẫu xe.</p>';
+      return `<button class="card ${eq ? 'eq' : own ? 'own' : ''}" data-chr="${q.id}"><img class="th" src="${thSrc('c_' + q.id)}" alt="" width="360" height="214"><h3>${q.name}</h3><em>${eq ? '✓ ĐANG DÙNG' : own ? 'CHỌN' : coin(q.price)}</em></button>`; }).join('') + '</div><p class="hint">Mỗi nhân vật có vóc dáng riêng: tư thế ngồi được tính lại theo chiều dài tay chân của từng người trên từng mẫu xe.</p>';
   } else if (shopTab === 'inv') {
     h += invHtml(coin);
   } else if (shopTab === 'gear') {
     h += '<h4 class="sec">TRANG BỊ · MUA MỘT LẦN, LUÔN BẬT</h4><div class="cards two">' + GEAR.map((g) => { const own = !!save.gear[g.id]; return `<button class="card up ${own ? 'eq' : ''}" data-gear="${g.id}" ${own || save.coins < g.price ? 'disabled' : ''}><span class="gi">${g.ic}</span><h3>${g.name}</h3><p>${g.desc}</p><em>${own ? '✓ ĐÃ CÓ' : coin(g.price)}</em></button>`; }).join('') + '</div>';
-    h += '<h4 class="sec">VẬT PHẨM · DÙNG HẾT LÀ MẤT (SAYAIN BẤM TAY, CÒN LẠI TỰ KÍCH HOẠT 1 CÁI MỖI CUỘC ĐUA)</h4><div class="cards two">' + SUPPLIES.map((g) => { const n = save.items[g.id] | 0; return `<button class="card up ${n ? 'own' : ''}" data-item="${g.id}" ${n >= 9 || save.coins < g.price ? 'disabled' : ''}><span class="gi">${g.ic}</span><h3>${g.name} <small>×${n}</small></h3><p>${g.desc}</p><em>${n >= 9 ? 'ĐỦ 9 CÁI' : coin(g.price)}</em></button>`; }).join('') + '</div>';
+    h += '<h4 class="sec">VẬT PHẨM · DÙNG HẾT LÀ MẤT (SAYAIN BẤM TAY, CÒN LẠI TỰ KÍCH HOẠT 1 CÁI MỖI CUỘC ĐUA)</h4><div class="cards two">' + SUPPLIES.map((g) => { const n = save.items[g.id] | 0; return `<button class="card up ${n ? 'own' : ''}" data-item="${g.id}" ${n >= 999 || save.coins < g.price ? 'disabled' : ''}><span class="gi">${g.ic}</span><h3>${g.name} <small>×${n}</small></h3><p>${g.desc}</p><em>${n >= 999 ? 'ĐỦ 999 CÁI' : coin(g.price)}</em></button>`; }).join('') + '</div>';
   } else if (shopTab === 'up') {
     h += '<div class="cards two">' + UPGRADES.map((u) => { const lvl = save[u.id] | 0, maxed = lvl >= u.max, price = u.prices[lvl]; let pips = ''; for (let i = 0; i < u.max; i++) pips += `<i class="${i < lvl ? 'on' : ''}"></i>`;
       return `<button class="card up ${maxed ? 'eq' : lvl ? 'own' : ''}" data-up="${u.id}" ${maxed || save.coins < price ? 'disabled' : ''}><svg viewBox="0 0 52 52">${ICON[u.id]}</svg><h3>${u.name} <small>cấp ${lvl}/${u.max}</small></h3><p>${u.desc}${lvl >= 3 && !maxed ? ' (cấp 4–6 tăng bằng nửa)' : ''}</p><div class="pips">${pips}</div><em>${maxed ? 'TỐI ĐA' : coin(price)}</em></button>`; }).join('') + '</div>';
@@ -2580,7 +2611,8 @@ function renderShop() {
       return `<button class="card up ${eq ? 'eq' : own ? 'own' : ''}" ${own ? `data-eq="${w.id}"` : `data-buy="${w.id}" ${can(w.price)}`}><svg viewBox="0 0 52 52">${ICON[w.id]}</svg><h3>${w.name}</h3><p>${w.desc}</p><p class="num2">Sát thương ${w.dmg} · tầm ${w.reach.toFixed(1)} m</p><em>${eq ? '✓ ĐANG DÙNG' : own ? 'TRANG BỊ' : coin(w.price)}</em></button>`; }).join('') + '</div>';
   }
   $('items').innerHTML = h;
-  if (shopTab === 'inv') pvStart(invSel, $('invCv')); else if ($('bikePrev').hidden) pv.cv = null;
+  if ($('bikePrev').hidden) pv.cv = null;
+  $('shopTtl').textContent = tr(shopTab === 'inv' ? 'KHO ĐỒ' : 'CỬA HÀNG'); $('shopTabs').hidden = shopTab === 'inv';
   document.querySelectorAll('#items canvas[data-prev]').forEach((cv) => drawDash(cv.getContext('2d'), 304, 176, cv.dataset.prev, { kmh: 187, rpm: 0.82, gear: 4, boost: false, max: 300 }));
 }
 /* 3D preview of a bike or a rider: one turntable scene drawn with the game's own renderer and copied onto whichever small canvas is showing it (the buy window, or the inventory) */
@@ -2677,26 +2709,64 @@ const NET = (() => {
       .catch((e) => { el.innerHTML = '<h3>' + tr('BẢNG XẾP HẠNG') + '</h3><p>' + (e.code === 'NET' ? tr('Không kết nối được máy chủ.') : (e.message || '')) + '</p>'; }); };
   const openShop = () => { if (!API.on) return; api.catalog().then((d) => { useCatalog(d && d.items); if (!$('ovShop').hidden) renderShop(); }).catch(() => {}); if (live()) chain = chain.then(() => pull().catch(() => {})); };
   const noCheat = () => API.on && API.features.cheat === false;
+  /* connection light beside the account button: green = the server answered quickly, yellow = checking or slow, red = no answer */
+  let pingMs = -1, pingAt = 0, pingBusy = false, pingRedo = false;
+  const dot = (cls, tip) => { const e = $('netDot'); e.hidden = false; e.className = cls; e.title = tip; };
+  const ping = async (loud) => { if (!API.on || pingBusy) return; pingBusy = true; if (pingMs < 0) dot('wait', tr('Đang kiểm tra kết nối…')); const t0 = performance.now();
+    try { await api.ping(); pingMs = Math.round(performance.now() - t0);
+      /* the browser's own timing of that request leaves out time this page spent busy drawing, so prefer it when it is there */
+      try { const en = performance.getEntriesByType('resource').filter((q) => q.startTime >= t0 - 5 && /ping/.test(q.name)).pop(); if (en && en.duration > 0) pingMs = Math.round(en.duration); } catch (e2) { /* keep the plain measure */ }
+      const slow = pingMs > 1200; const tip = tr(slow ? 'Kết nối chậm' : 'Đã kết nối máy chủ') + ' · ' + pingMs + ' ms'; dot(slow ? '' : 'ok', tip); if (loud) { const e = $('netMsg'); e.textContent = tip; e.className = ''; e.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { e.hidden = true; }, 2600); }
+      /* the first check runs while the game is still loading, which makes it look slow: measure again once things settle */
+      if (slow && !loud && !pingRedo) { pingRedo = true; setTimeout(() => ping(false), 6000); } }
+    catch (e) { pingMs = -2; const lim = e.code === 'RATE_LIMIT_EXCEEDED'; dot(lim ? '' : 'bad', tr(lim ? 'Máy chủ đang giới hạn tần suất' : 'Mất kết nối máy chủ')); if (loud) say(lim ? 'Máy chủ đang giới hạn tần suất' : 'Mất kết nối máy chủ', !lim); }
+    pingAt = performance.now(); pingBusy = false; };
+  if (API.on) { $('netDot').addEventListener('click', () => ping(true)); setInterval(() => { if (document.hidden) return; const racing = state === 'play' || state === 'countdown'; if (performance.now() - pingAt > (racing ? 90000 : 30000)) ping(false); }, 5000); window.addEventListener('online', () => ping(false)); window.addEventListener('offline', () => { pingMs = -2; dot('bad', tr('Mất kết nối máy chủ')); }); }
+  /* Mailbox: gifts from the admin side wait here until the player takes them. The badge is the count of letters not yet taken. */
+  let mails = [], mailN = 0, mailAt = 0, mailBusy = null;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const itemName = (code) => { for (const t in LISTS) { const q = LISTS[t].find((z) => sv(t, z.id) === code); if (q) return (t === 'paint' ? tr('Sơn xe') + ': ' : t === 'suit' ? tr('Áo') + ': ' : '') + tr(q.name); } const u = UPGRADES.find((z) => z.id === code); return u ? tr(u.name) : (cat && cat[code] && cat[code].name) || code; };
+  const mailBadge = () => { const b = $('btnMail'); b.hidden = !(API.on && API.signedIn); const n = $('mailN'); n.hidden = !(mailN > 0); n.textContent = mailN > 99 ? '99+' : mailN; };
+  const mailCheck = () => { if (!API.on || !API.signedIn) { mailN = 0; mailBadge(); return Promise.resolve(); } mailAt = performance.now(); return api.mailbox('unclaimed').then((d) => { mailN = (d && d.unclaimed) | 0; mailBadge(); }).catch(() => {}); };
+  const mailDraw = (note) => { const el = $('mailBody'), day = (t) => { const d = new Date(t); return isNaN(d) ? '' : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
+    const open = mails.filter((m) => !m.claimed).length; $('mailAll').hidden = open < 2;
+    el.innerHTML = (note ? '<p class="note">' + esc(note) + '</p>' : '') + (mails.length ? mails.map((m) => { const gifts = []; if (m.coins > 0) gifts.push('<span class="g"><span class="coin"></span>' + (m.coins | 0).toLocaleString() + '</span>'); for (const it of m.items || []) gifts.push('<span class="g">' + esc(itemName(it.item_code)) + ((it.qty | 0) > 1 ? ' ×' + (it.qty | 0) : '') + '</span>');
+      return '<div class="mail' + (m.claimed ? ' done' : '') + '"><h3>' + esc(m.title) + '</h3>' + (m.body ? '<p>' + esc(m.body) + '</p>' : '') + (gifts.length ? '<div class="gs">' + gifts.join('') + '</div>' : '') + '<div class="ft"><small>' + day(m.created_at) + (m.expires_at && !m.claimed ? ' · ' + tr('Hạn nhận') + ' ' + day(m.expires_at) : '') + '</small>' + (m.claimed ? '<span class="ib on">✓ ' + tr('ĐÃ NHẬN') + '</span>' : '<button class="ib" data-mail="' + esc(m.mail_id) + '"' + (mailBusy ? ' disabled' : '') + '>' + tr(mailBusy === m.mail_id ? 'ĐANG NHẬN…' : 'NHẬN') + '</button>') + '</div></div>'; }).join('') : '<p class="note">' + tr('Hộp thư trống.') + '</p>'); };
+  const mailLoad = () => api.mailbox('all').then((d) => { mails = (d && d.mails) || []; mailN = mails.filter((m) => !m.claimed).length; mailBadge(); mailDraw(); }).catch((e) => { mails = []; mailDraw(e.code === 'NET' ? tr('Không kết nối được máy chủ.') : (e.message || tr('Lỗi máy chủ.'))); });
+  const mailOpen = () => { $('ovMail').hidden = false; $('mailBody').innerHTML = '<p class="note">…</p>'; $('mailAll').hidden = true; mailLoad(); };
+  /* take one letter: the server adds the coins and things, then the inventory is read again so the game shows exactly what the server holds */
+  const mailTake = async (id) => { const m = mails.find((z) => z.mail_id === id); if (!m || m.claimed) return true; mailBusy = id; mailDraw();
+    try { const d = await api.claimMail(id); m.claimed = true; if (d && d.coins != null) save.coins = d.coins; }
+    catch (e) { if (e.code === 'MOTO_MAIL_ALREADY_CLAIMED') m.claimed = true; else { mailBusy = null; if (e.code === 'MOTO_MAIL_EXPIRED' || e.code === 'MOTO_MAIL_NOT_FOUND') mails = mails.filter((z) => z !== m); mailN = mails.filter((z) => !z.claimed).length; mailBadge(); mailDraw(e.code === 'NET' ? tr('Không kết nối được máy chủ.') : (e.message || tr('Lỗi máy chủ.'))); return false; } }
+    mailBusy = null; mailN = mails.filter((z) => !z.claimed).length; mailBadge(); return true; };
+  const mailDone = async () => { try { audio.coin(); } catch (e) { /* no sound yet */ } mailDraw(tr('Đã nhận quà vào kho đồ.')); if (ready) { chain = chain.then(() => pull().catch(() => {})); await chain; } else { persist(); redraw(); } };
+  if (API.on) { $('btnMail').addEventListener('click', mailOpen); $('mailClose').addEventListener('click', () => { $('ovMail').hidden = true; });
+    $('mailBody').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-mail]'); if (!b || mailBusy) return; if (await mailTake(b.dataset.mail)) await mailDone(); });
+    $('mailAll').addEventListener('click', async () => { if (mailBusy) return; let got = 0; for (const m of mails.filter((z) => !z.claimed)) { if (!(await mailTake(m.mail_id))) break; got++; } if (got) await mailDone(); });
+    setInterval(() => { mailBadge(); if (document.hidden || !API.signedIn || state !== 'menu' || !$('ovMail').hidden) return; if (performance.now() - mailAt > 60000) mailCheck(); }, 3000); }
   /* start-up: settings from the server, then the signed-in player's things */
   const boot = async () => {
     if (!API.on) return;
+    ping(false);
     try { const c = await api.getConfig(); const need = parseInt(String(c.min_build || '').replace(/\D/g, ''), 10), have = parseInt(BUILD_TAG.replace(/\D/g, ''), 10); if (need && have && have < need) say('Bản game này đã cũ, hãy tải lại trang để cập nhật.', true); else if (c.notice && c.notice.text) say(c.notice.text); $('authFpBtn').hidden = !(c.features && c.features.forgot_password); } catch (e) { /* offline: carry on locally */ }
     try { const d = await api.catalog(); useCatalog(d && d.items); } catch (e) { /* local prices */ }
     if (!API.signedIn) return;
     try { await api.profile(); const inv = await api.inventory(); ready = true; useInventory(inv);
       const g = await api.getProgress(); progVer = g.version | 0; if (g.data) { useProgress(g.data); progSent = JSON.stringify(progData()); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } redraw(); } else await pushProgress();
-      say('Đã đồng bộ với máy chủ.'); }
+      say('Đã đồng bộ với máy chủ.'); mailCheck(); }
     catch (e) { if (e.code === 'NET') say('Không kết nối được máy chủ, đang chơi với dữ liệu trên máy.', true); }
   };
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v74';
+const BUILD_TAG = 'v79';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
   const M0 = $('authM'), msg = (t, ok) => { const e = $('authMsg'); e.textContent = t || ''; e.className = ok ? 'ok' : ''; }; let tab = 'in';
-  const show = () => { $('authIn').hidden = !!USER; $('authOut').hidden = !USER; $('authWho').textContent = USER; document.querySelectorAll('#authTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); $('authP2Row').hidden = tab !== 'up'; $('authERow').hidden = !(API.on && tab === 'up'); $('authU').maxLength = API.on && tab === 'in' ? 120 : 20; $('authCp').hidden = !(API.on && API.signedIn); $('authFp').hidden = true; if (!USER) $('authF').hidden = false; $('authGo').textContent = tab === 'up' ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP'; $('authNote').textContent = API.on ? (tab === 'up' ? 'Xu và vật phẩm của tài khoản được lưu trên máy chủ.' : 'Đăng nhập bằng tên đăng nhập hoặc email.') : tab === 'up' ? 'Tài khoản mới nhận luôn tiến trình bạn đang chơi.' : 'Mỗi tài khoản có tiến trình riêng.'; msg(''); };
+  const show = () => { $('authIn').hidden = !!USER; $('authOut').hidden = !USER; $('authWho').textContent = USER; document.querySelectorAll('#authTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); $('authP2Row').hidden = tab !== 'up'; $('authERow').hidden = !(API.on && tab === 'up'); $('authU').maxLength = API.on && tab === 'in' ? 120 : 20; $('authCp').hidden = !(API.on && API.signedIn); $('authFp').hidden = true; if (!USER) $('authF').hidden = false; $('authGo').textContent = tab === 'up' ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP'; $('authNote').textContent = API.on ? (tab === 'up' ? 'Xu và vật phẩm của tài khoản được lưu trên máy chủ.' : 'Đăng nhập bằng tên đăng nhập hoặc email.') : tab === 'up' ? 'Tài khoản mới bắt đầu từ đầu, không mang theo đồ của khách.' : 'Mỗi tài khoản có tiến trình riêng.'; msg(''); };
+  /* a new account starts from nothing: only the device settings carry over, never the guest's coins, bikes or records */
+  const newAcc = () => { const o = {}; for (const k of ['lang', 'gfx', 'perf', 'touch', 'tutDone']) if (save[k] != null) o[k] = save[k]; return o; };
   const setBtn = () => { const b = $('btnAcc'); b.textContent = USER ? '● ' + USER : 'ĐĂNG NHẬP'; b.classList.toggle('in', !!USER); };
   const go = (name) => { persist(); try { if (name) localStorage.setItem('motobrawl.user', name); else localStorage.removeItem('motobrawl.user'); } catch (e) { msg('Trình duyệt không cho lưu dữ liệu.'); return; } msg(name ? 'Thành công. Đang tải lại…' : 'Đã đăng xuất. Đang tải lại…', true); setTimeout(() => { try { location.reload(); } catch (e) { msg('Hãy tải lại trang để hoàn tất.', true); } }, 500); };
   $('btnAcc').addEventListener('click', () => { M0.hidden = false; show(); if (!USER) setTimeout(() => $('authU').focus(), 50); });
@@ -2709,7 +2779,7 @@ const BUILD_TAG = 'v74';
     if (tab === 'up') { const em = $('authE').value.trim(); if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) { msg('Tên đăng nhập 3–20 ký tự: chữ không dấu, số, dấu _'); return; } if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg('Email chưa đúng.'); return; } if (pw !== $('authP2').value) { msg('Hai mật khẩu chưa khớp.'); return; } }
     else if (u.length < 3) { msg('Nhập tên đăng nhập hoặc email.'); return; }
     busy(true); msg('Đang kết nối…', true);
-    try { const usr = tab === 'up' ? await api.register(u, $('authE').value.trim(), pw) : await api.login(u, pw); try { if (tab === 'up') localStorage.setItem('motobrawl.v2:u:' + usr.username, JSON.stringify(save)); } catch (e) { /* starts fresh */ } go(usr.username); }
+    try { const usr = tab === 'up' ? await api.register(u, $('authE').value.trim(), pw) : await api.login(u, pw); try { if (tab === 'up') localStorage.setItem('motobrawl.v2:u:' + usr.username, JSON.stringify(newAcc())); } catch (e) { /* starts fresh */ } go(usr.username); }
     catch (e) { msg(tr(e.message || 'Lỗi máy chủ.')); } finally { busy(false); }
   };
   $('authFpBtn').addEventListener('click', () => { $('authF').hidden = true; $('authFp').hidden = false; msg(''); });
@@ -2724,7 +2794,7 @@ const BUILD_TAG = 'v74';
     if (pw.length < 6) { msg('Mật khẩu cần ít nhất 6 ký tự.'); return; }
     if (tab === 'up') { if (pw !== $('authP2').value) { msg('Hai mật khẩu chưa khớp.'); return; } if (a[key]) { msg('Tên này đã có người dùng trên máy này.'); return; }
       const salt = Math.random().toString(36).slice(2) + Date.now().toString(36); a[key] = { name: u, salt, h: await hash(salt + pw) }; if (!putAccs(a)) { msg('Trình duyệt không cho lưu dữ liệu.'); return; }
-      try { localStorage.setItem('motobrawl.v2:u:' + u, JSON.stringify(save)); } catch (e) { /* starts fresh */ } go(u); }
+      try { localStorage.setItem('motobrawl.v2:u:' + u, JSON.stringify(newAcc())); } catch (e) { /* starts fresh */ } go(u); }
     else { const r = a[key]; if (!r || r.h !== await hash(r.salt + pw)) { msg('Sai tên đăng nhập hoặc mật khẩu.'); return; } go(r.name); } });
   setBtn(); NET.boot(); }
 $('pvClose').addEventListener('click', closePrev); $('bikePrev').addEventListener('click', (ev) => { if (ev.target === $('bikePrev')) closePrev(); });
@@ -2733,24 +2803,28 @@ function pvBuyClick() { const it = pvItem(pv.id); if (!it) return; const q = it.
 /* Inventory: everything owned, in one place, to look at, put on, or sell back at half price */
 let invSel = null, invAsk = null;
 const sellOf = (n) => Math.round(n * 0.5);
+let invPick = null;
+/* Inventory as a wall of square tiles, one block per kind of thing. Tapping a tile picks it; what can be done with it shows in the bar pinned to the bottom. */
 function invHtml(coin) {
-  const row = (key, name, extra, btns, sel) => `<div class="irow${sel ? ' sel' : ''}"><span class="nm">${name}${extra ? ' <small>' + extra + '</small>' : ''}</span><span class="bt">${btns}</span></div>`;
-  const sellB = (key, price) => (price > 0 ? `<button class="ib sell" data-sell="${key}">${invAsk === key ? 'CHẮC CHẮN?' : 'BÁN ' + coin(sellOf(price))}</button>` : '<span class="ib off">MẶC ĐỊNH</span>');
-  const useB = (key, eq) => (eq ? '<span class="ib on">✓ ĐANG DÙNG</span>' : `<button class="ib" data-use="${key}">DÙNG</button>`);
-  const bikes = BIKES.filter((q) => save.bikes[q.id] || q.price === 0), chars = CHARS.filter((q) => save.chars[q.id] || q.price === 0);
-  if (!pvItem(invSel) || !pvItem(invSel).own) invSel = save.style;
-  const it = pvItem(invSel); let h = `<div class="invPv"><canvas id="invCv"></canvas><b>${it ? it.q.name : ''}</b><small class="hint">Kéo để xoay</small></div>`;
-  h += '<h4 class="sec">XE</h4>' + bikes.map((q) => row('', q.name, '', `<button class="ib" data-view="${q.id}">XEM 3D</button>` + useB('b:' + q.id, save.style === q.id) + sellB('b:' + q.id, q.price), invSel === q.id)).join('');
-  h += '<h4 class="sec">NHÂN VẬT</h4>' + chars.map((q) => row('', q.name, '', `<button class="ib" data-view="c:${q.id}">XEM 3D</button>` + useB('c:' + q.id, save.char === q.id) + sellB('c:' + q.id, q.price), invSel === 'c:' + q.id)).join('');
-  h += '<h4 class="sec">VŨ KHÍ</h4>' + WEAPONS.filter((w) => save.owned[w.id] || w.price === 0).map((w) => row('', w.name, '', useB('w:' + w.id, save.equip === w.id) + sellB('w:' + w.id, w.price))).join('');
-  const gs = GEAR.filter((g) => save.gear[g.id]); if (gs.length) h += '<h4 class="sec">TRANG BỊ</h4>' + gs.map((g) => row('', g.ic + ' ' + g.name, '', sellB('g:' + g.id, g.price))).join('');
-  const its = SUPPLIES.filter((g) => save.items[g.id] > 0); if (its.length) h += '<h4 class="sec">VẬT PHẨM</h4>' + its.map((g) => row('', g.ic + ' ' + g.name, '×' + save.items[g.id], sellB('i:' + g.id, g.price))).join('');
-  const ps = PAINTS.filter((q) => save.paints[q.id] && q.price > 0), ss = SUITS.filter((q) => save.suits[q.id] && q.price > 0);
-  if (ps.length + ss.length) h += '<h4 class="sec">MÀU SƠN · MÀU ÁO</h4>' + ps.map((q) => row('', '<i class="dot" style="background:#' + q.hex.toString(16).padStart(6, '0') + '"></i>Sơn xe: ' + q.name, '', sellB('p:' + q.id, q.price))).join('') + ss.map((q) => row('', '<i class="dot" style="background:#' + q.hex.toString(16).padStart(6, '0') + '"></i>Áo: ' + q.name, '', sellB('s:' + q.id, q.price))).join('');
-  return h + '<p class="hint">Bán lại được một nửa giá mua. Món đang dùng khi bán sẽ đổi về món mặc định. Nâng cấp không bán được.</p>';
+  const hex = (q) => '#' + q.hex.toString(16).padStart(6, '0');
+  const secs = [
+    ['XE', BIKES.filter((q) => save.bikes[q.id] || q.price === 0).map((q) => ({ k: 'b:' + q.id, n: q.name, pic: `<img src="${thSrc('b_' + q.id)}" alt="">`, eq: save.style === q.id, use: 1, price: q.price }))],
+    ['NHÂN VẬT', CHARS.filter((q) => save.chars[q.id] || q.price === 0).map((q) => ({ k: 'c:' + q.id, n: q.name, pic: `<img src="${thSrc('c_' + q.id)}" alt="">`, eq: save.char === q.id, use: 1, price: q.price }))],
+    ['VŨ KHÍ', WEAPONS.filter((w) => save.owned[w.id] || w.price === 0).map((w) => ({ k: 'w:' + w.id, n: w.name, pic: `<svg viewBox="0 0 52 52">${ICON[w.id]}</svg>`, eq: save.equip === w.id, use: 1, price: w.price }))],
+    ['TRANG BỊ', GEAR.filter((g) => save.gear[g.id]).map((g) => ({ k: 'g:' + g.id, n: g.name, pic: `<b class="em">${g.ic}</b>`, eq: true, price: g.price, d: g.desc }))],
+    ['VẬT PHẨM', SUPPLIES.filter((g) => save.items[g.id] > 0).map((g) => ({ k: 'i:' + g.id, n: g.name, pic: `<b class="em">${g.ic}</b>`, cnt: save.items[g.id], price: g.price, d: g.desc }))],
+    ['MÀU SƠN', PAINTS.filter((q) => save.paints[q.id] && q.price > 0).map((q) => ({ k: 'p:' + q.id, n: q.name, pic: `<i class="sw" style="background:${hex(q)}"></i>`, eq: save.paint === q.id, price: q.price }))],
+    ['MÀU ÁO', SUITS.filter((q) => save.suits[q.id] && q.price > 0).map((q) => ({ k: 's:' + q.id, n: q.name, pic: `<i class="sw" style="background:${hex(q)}"></i>`, eq: save.suit === q.id, price: q.price }))],
+  ];
+  let h = '', cur = null;
+  for (const [ttl, list] of secs) { if (!list.length) continue;
+    h += `<h4 class="sec">${ttl}<small>${list.length}</small></h4><div class="inv">` + list.map((t) => { if (t.k === invPick) cur = t; return `<button class="tile${t.eq ? ' eq' : ''}${t.k === invPick ? ' sel' : ''}" data-view="${t.k}">${t.pic}${t.cnt ? `<u>×${t.cnt}</u>` : ''}${t.eq ? '<s>✓</s>' : ''}<span>${t.n}</span></button>`; }).join('') + '</div>'; }
+  if (cur) h += `<div class="invBar"><span class="nm">${cur.n}${cur.cnt ? ' <small>×' + cur.cnt + '</small>' : ''}${cur.d ? '<em>' + cur.d + '</em>' : ''}</span><span class="bt">${cur.use ? (cur.eq ? '<span class="ib on">✓ ĐANG DÙNG</span>' : `<button class="ib" data-use="${cur.k}">DÙNG</button>`) : ''}${cur.price > 0 ? `<button class="ib sell" data-sell="${cur.k}">${invAsk === cur.k ? 'CHẮC CHẮN?' : 'BÁN ' + coin(sellOf(cur.price))}</button>` : '<span class="ib off">MẶC ĐỊNH</span>'}</span></div>`;
+  else { invPick = null; h += '<p class="hint">Chạm vào một ô để dùng hoặc bán. Bán lại được một nửa giá mua. Nâng cấp không bán được.</p>'; }
+  return h;
 }
 function invAct(b) {
-  if (b.dataset.view) { invSel = b.dataset.view; invAsk = null; return true; }
+  if (b.dataset.view) { invPick = invPick === b.dataset.view ? null : b.dataset.view; invAsk = null; return true; }
   if (b.dataset.use) { const [k, id] = b.dataset.use.split(':'); invAsk = null; if (k === 'b') { save.style = id; invSel = id; applyPaint(); } else if (k === 'c') { save.char = id; invSel = 'c:' + id; applyPaint(); } else if (k === 'w') save.equip = id; return true; }
   if (b.dataset.sell) { const key = b.dataset.sell; if (invAsk !== key) { invAsk = key; return true; } invAsk = null; const [k, id] = key.split(':'); let price = 0;
     if (k === 'b') { const q = BIKES.find((z) => z.id === id); if (!q || !save.bikes[id]) return true; price = q.price; delete save.bikes[id]; if (save.style === id) { save.style = 'm_moped'; applyPaint(); } }
@@ -2782,7 +2856,9 @@ function shopClick(ev) {
   else if (b.dataset.up) { const u = UPGRADES.find((q) => q.id === b.dataset.up), lv = save[u.id] | 0; if (lv < u.max && save.coins >= u.prices[lv]) { save.coins -= u.prices[lv]; save[u.id] = lv + 1; audio.start(); audio.coin(); } }
   persist(); renderShop();
 }
-const openShop = () => { renderShop(); $('ovShop').hidden = false; NET.openShop(); };
+const openShop = () => { needThumbs(); if (shopTab === 'inv') shopTab = 'bike'; renderShop(); $('ovShop').hidden = false; $('items').scrollTop = 0; NET.openShop(); };
+const openInv = () => { needThumbs(); shopTab = 'inv'; renderShop(); $('ovShop').hidden = false; $('items').scrollTop = 0; NET.openShop(); };
+$('btnInv').addEventListener('click', openInv);
 $('btnShop').addEventListener('click', openShop); $('btnShop2').addEventListener('click', openShop);
 $('btnShopClose').addEventListener('click', () => { $('ovShop').hidden = true; renderMenu(); });
 const setRacers = (v) => { save.racers = clamp(v | 0, 4, 30); $('racers').value = save.racers; $('racersVal').textContent = save.racers; persist(); if (state === 'menu' && world) attract(); };
@@ -2836,7 +2912,7 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free || NET.noCheat(); $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
+setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden && $('ovMail').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free || NET.noCheat(); $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
 /* About: what the game is, and who made the models it uses */
 { const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const render = () => {

@@ -90,5 +90,8 @@ export const api = {
   leaderboard: (map_id, laps, limit) => call('GET', '/leaderboard', { query: { map_id, laps, limit } }),
   getProgress: () => call('GET', '/progress', { auth: true }),
   putProgress: (data, base_version) => call('PUT', '/progress', { auth: true, body: { data, base_version } }),
+  mailbox: (status) => call('GET', '/mailbox', { auth: true, query: { status: status || 'unclaimed' } }),
+  claimMail: (mail_id) => call('POST', '/mailbox/claim', { auth: true, body: { mail_id } }),
+  ping: () => call('GET', '/ping'),
   getConfig: () => call('GET', '/config').then((c) => { API.config = c; API.features = (c && c.features) || {}; return c; }),
 };
