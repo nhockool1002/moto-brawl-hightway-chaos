@@ -1,6 +1,6 @@
 # MOTO BRAWL 3D — Tài liệu kỹ thuật
 
-Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v72**.
+Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v73**.
 
 ## 1. Tổng quan
 
@@ -190,3 +190,22 @@ Khi đang chạy bộ nhặt xe, các phím lái (mũi tên / WASD) điều khi�
 - Một số mô hình còn nhiều lượt vẽ hoặc nhiều tam giác (hai xe buýt, chiếc hatchback trắng, nhân vật Quỷ khổng lồ).
 - Bản dịch tiếng Nhật và tiếng Lào chưa được người bản ngữ soát.
 - Mô hình 3D gốc (GLB) không nằm trong repo.
+
+## 14. Backend (dev100-api-center)
+
+From v73 the game can run against the backend at `https://dev100-api-center.nhutnm.id.vn/api/v1/motobrawl` (20 endpoints: accounts, shop, inventory, race results, leaderboard, progress, config).
+
+- `src/api.js` is the client. `src/main.js` holds the online layer (`NET`): with a player signed in, the server owns coins, items and what is equipped; a shop click changes the local save at once and the difference is then sent as buy / sell / upgrade / equip calls, and undone if the server refuses.
+- Signed out, or with no backend reachable, the game plays from local storage exactly as before.
+- **The signing key is never in this repository or in the browser.** `dist/api-config.js` only says `{ proxy: '/api/mb' }`. `dist/api/mb.js` is a Vercel serverless function that signs each request (HMAC-SHA256) and forwards it.
+
+### Vercel setup
+
+1. Project → Settings → Environment Variables, for Production (and Preview if used):
+   - `MOTO_API_BASE` = `https://dev100-api-center.nhutnm.id.vn/api/v1/motobrawl`
+   - `MOTO_APP_ID` = the app id
+   - `MOTO_APP_SECRET` = the app secret
+2. The project's Root Directory must be `dist` (so `dist/api/mb.js` is served as `/api/mb`).
+3. Redeploy. Check `https://<site>/api/mb?p=/config` returns JSON with `"success":true`.
+
+For a local test without the function, a file with `self.MOTO_API = { base, appId, appSecret }` also works (direct signing in the browser); keep such a file out of git.

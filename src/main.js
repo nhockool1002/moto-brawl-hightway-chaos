@@ -13,6 +13,7 @@ import { LANGS, setLang, getLang, tr, watch, retranslate, protect } from './i18n
 import { MAPS, WEAPONS, UPGRADES, PAINTS, TIMES, WEATHERS, THEME_CARS, BIKES, MOVERS, ROUTE, SUITS, CHARS, TOUR_KM, TOUR_STAGES, tourStage, setRoute, ROUTES, DASHES, CUPS, CUP_PTS, RIDERS, KINDS, BOSSES, GEAR, SUPPLIES } from './maps.js';
 import { makeWeather } from './weather.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { API, api } from './api.js';
 import { CREDITS } from './credits.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -285,7 +286,8 @@ if (!save.mig41) { save.mig41 = true; save.bikes = save.bikes || {}; if (save.bi
   if (save.style === 'scooter' || save.style === 'dirt' || (save.style === 'sport' && !save.bikes.sport)) save.style = 'm_moped'; }
 protect([...MAPS.map((m) => m.name), ...RIDERS, ...BOSSES, ...Object.values(ROUTES).flatMap((r) => r.rt.map((q) => q[0]))]);
 setLang(save.lang); document.documentElement.lang = save.lang; watch();
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
+let onPersist = null;
+const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } if (onPersist) onPersist(); };
 if (!MAPS.some((m) => m.id === save.map)) save.map = MAPS[0].id;
 save.racers = clamp(save.racers | 0, 4, 30);
 const weapon = () => WEAPONS.find((w) => w.id === save.equip) || WEAPONS[0];
@@ -957,6 +959,7 @@ const msnDone = (m) => m.val() >= m.need;
 function msnHtml(final) { return missions.map((m) => { const ok = msnDone(m), v = Math.min(m.need, m.val()); return `<div class="${ok ? 'ok' : final ? 'no' : ''}"><span>${ok ? '✓' : final ? '✗' : '•'} ${m.txt}${m.need > 1 ? ` (${v}/${m.need})` : ''}</span><b>+${m.coin}</b></div>`; }).join(''); }
 const fmtRec = (t) => (t ? fmtT(t) : '—');
 function renderRecords() {
+  NET.board();
   const st = save.stats; let h = `<div class="rs"><div><b>${st.races | 0}</b>cuộc đua</div><div><b>${st.wins | 0}</b>lần về nhất</div><div><b>${st.ko | 0}</b>hạ gục</div><div><b>${(st.wheelie || 0).toFixed(1)}s</b>bốc đầu dài nhất</div><div><b>${st.escapes | 0}</b>cắt đuôi</div><div><b>${Math.round(st.km || 0)}</b>km đã chạy</div></div><table><tr><th>Map</th><th>Hạng tốt nhất</th><th>Thời gian</th><th>Hạ gục</th></tr>`;
   MAPS.forEach((m, i) => { const r = save.rec[m.id]; h += `<tr class="${unlocked(i) ? '' : 'lk'}"><td>${isBossMap(m) ? '★ ' : ''}${m.name}</td><td>${save.best[m.id] ? save.best[m.id] : '—'}</td><td>${fmtRec(r && r.t)}</td><td>${r && r.ko ? r.ko : '—'}</td></tr>`; });
   $('recBody').innerHTML = '<p style="margin:0 0 8px;font-weight:700">Giải đấu: ' + CUPS.map((q) => { const md = MEDAL[save.cups[q.id]]; return q.name + ' — ' + (md ? `<b style="color:${md[1]}">huy chương ${md[0].toLowerCase()}</b>` : 'chưa có'); }).join(' · ') + '</p>' + h + '</table>';
@@ -1121,6 +1124,7 @@ function endRace(kind) {
   save.coins += total;
   if (win && (!save.best[map.id] || pos < save.best[map.id])) save.best[map.id] = pos;
   persist();
+  NET.finish({ win, pos, racers: n, time: raceTime, kos: player.ko, missions: missions.filter((m) => msnDone(m)).map((m) => String(m.txt).slice(0, 40)) });
   setState('end'); $('wrong').hidden = true; $('mini').classList.remove('bad');
   $('endTitle').textContent = map.mode === 'tour' ? (win ? 'ĐÃ TỚI ' + destName() + '!' : kind === 'fuel' ? 'HẾT XĂNG GIỮA ĐƯỜNG' : kind === 'bust' ? 'BỊ CẢNH SÁT BẮT' : (kind === 'sea' ? 'RƠI XUỐNG BIỂN!' : kind === 'cliff' ? 'RƠI XUỐNG VỰC!' : 'XE HỎNG NẶNG')) : win ? (pos === 1 ? 'VỀ NHẤT!' : 'VỀ ĐÍCH') : kind === 'bust' ? 'BỊ CẢNH SÁT BẮT' : (kind === 'sea' ? 'RƠI XUỐNG BIỂN!' : kind === 'cliff' ? 'RƠI XUỐNG VỰC!' : 'XE HỎNG NẶNG');
   $('endTitle').className = 'ttl ' + (win && pos <= 3 ? 'win' : win ? '' : 'lose');
@@ -2603,27 +2607,129 @@ function pvBtn() { const it = pvItem(pv.id); if (!it) return; const q = it.q, b 
 function openPrev(id) { const it = pvItem(id); if (!it) return; $('pvName').textContent = it.q.name; $('pvDesc').textContent = it.q.desc || ''; $('bikePrev').hidden = false; pvStart(id, $('pvCv')); pvBtn(); }
 function closePrev() { $('bikePrev').hidden = true; pv.cv = null; pv.id = null; if (shopTab === 'inv') renderShop(); }
 { const b = $('btnCam'); if (b) b.addEventListener('click', () => { camTog = !camTog; b.classList.toggle('on', camTog); }); }
+/* Online play. With the backend configured and a player signed in, the server owns coins, items and what is equipped:
+   a shop click still changes the local save at once (so the screen answers immediately), then the difference is sent as buy / sell / upgrade / equip calls;
+   if the server refuses, the save is put back and the reason shown. Used consumables and the race result go up when a race ends, and the wallet is then set to what the server says.
+   Progress and settings ride along as one document. Signed out, or with no backend, everything stays local exactly as before. */
+const NET = (() => {
+  const KIND = { bikes: 'bike', chars: 'char', owned: 'weapon', gear: 'gear', dashes: 'dash', paints: 'paint', suits: 'suit' }, UPS = ['armor', 'engine', 'cc', 'tires', 'nitro'];
+  const LISTS = { bike: BIKES, char: CHARS, weapon: WEAPONS, gear: GEAR, supply: SUPPLIES, paint: PAINTS, suit: SUITS, dash: DASHES };
+  const sv = (t, id) => (t === 'suit' ? 'suit_' + id : id), lc = (t, code) => (t === 'suit' ? String(code).replace(/^suit_/, '') : code);
+  let cat = null, ready = false, chain = Promise.resolve(), raceEco = null, progVer = 0, progSent = '', progT = 0, msgT = 0;
+  const live = () => API.on && API.signedIn && ready;
+  const say = (t, bad) => { const e = $('netMsg'); e.textContent = tr(t); e.className = bad ? 'bad' : ''; e.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { e.hidden = true; }, bad ? 4200 : 2600); };
+  const copy = (o) => Object.assign({}, o || {});
+  const eco = () => ({ coins: save.coins | 0, bikes: copy(save.bikes), chars: copy(save.chars), owned: copy(save.owned), gear: copy(save.gear), dashes: copy(save.dashes), paints: copy(save.paints), suits: copy(save.suits), items: copy(save.items),
+    up: Object.fromEntries(UPS.map((k) => [k, save[k] | 0])), eq: { bike: save.style, char: save.char, weapon: save.equip, paint: save.paint, suit: save.suit, dash: save.dash } });
+  const putEco = (e) => { save.coins = e.coins; for (const k of Object.keys(KIND)) save[k] = copy(e[k]); save.items = copy(e.items); for (const k of UPS) save[k] = e.up[k]; save.style = e.eq.bike; save.char = e.eq.char; save.equip = e.eq.weapon; save.paint = e.eq.paint; save.suit = e.eq.suit; save.dash = e.eq.dash; };
+  const redraw = () => { try { applyPaint(); } catch (e) { /* not built yet */ } try { renderMenu(); } catch (e) { /* menu not shown */ } try { if (!$('ovShop').hidden) renderShop(); } catch (e) { /* shop closed */ } };
+  /* the server's catalogue sets the prices the shop shows */
+  const useCatalog = (items) => { cat = {}; for (const it of items || []) { cat[it.item_code] = it; const L = LISTS[it.type], q = L && L.find((z) => z.id === lc(it.type, it.item_code)); if (q && it.price != null) q.price = it.price; if (it.type === 'upgrade') { const u = UPGRADES.find((z) => z.id === it.item_code); if (u && Array.isArray(it.level_prices) && it.level_prices.length) { u.prices = it.level_prices.slice(); u.max = it.max_level || u.prices.length; } } } };
+  const useInventory = (inv) => {
+    if (!inv) return; const e = eco(); e.coins = inv.coins | 0; for (const k of Object.keys(KIND)) e[k] = {}; e.items = {}; for (const k of UPS) e.up[k] = 0;
+    e.owned.fist = true; e.paints.red = true; e.dashes.gp = true;
+    for (const it of inv.items || []) { const t = it.type, id = lc(t, it.item_code); if (t === 'supply') { if (it.qty > 0) e.items[id] = it.qty | 0; } else if (t === 'upgrade') { if (UPS.includes(id)) e.up[id] = it.level | 0; } else { const k = Object.keys(KIND).find((z) => KIND[z] === t); if (k && it.qty !== 0) e[k][id] = true; } }
+    const q = inv.equipped || {}; if (q.bike && BIKES.some((z) => z.id === q.bike)) e.eq.bike = q.bike; if (q.char && CHARS.some((z) => z.id === q.char)) e.eq.char = q.char; if (q.weapon && WEAPONS.some((z) => z.id === q.weapon)) e.eq.weapon = q.weapon;
+    if (q.paint) e.eq.paint = q.paint; if (q.suit) e.eq.suit = lc('suit', q.suit); if (q.dash && DASHES.some((z) => z.id === q.dash)) e.eq.dash = q.dash;
+    putEco(e); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (err) { /* ignore */ } redraw();
+  };
+  const pull = () => api.inventory().then(useInventory);
+  /* send the difference between the save before a click and the save now */
+  const sync = (before, ctx) => { const after = eco(), ops = [], sells = [];
+    for (const k of Object.keys(KIND)) { const t = KIND[k]; for (const id in after[k]) if (after[k][id] && !before[k][id]) ops.push(() => api.buy(sv(t, id), 1)); for (const id in before[k]) if (before[k][id] && !after[k][id]) sells.push(() => api.sell(sv(t, id), 1)); }
+    const ids = new Set([...Object.keys(before.items), ...Object.keys(after.items)]), used = [];
+    for (const id of ids) { const d = (after.items[id] | 0) - (before.items[id] | 0); if (d > 0) ops.push(() => api.buy(id, d)); else if (d < 0) { if (ctx === 'race') used.push({ item_code: id, qty: -d }); else sells.push(() => api.sell(id, -d)); } }
+    if (used.length) ops.push(() => api.useItems(used));
+    for (const k of UPS) for (let i = before.up[k]; i < after.up[k]; i++) ops.push(() => api.upgrade(k));
+    const eqs = []; for (const slot of Object.keys(after.eq)) if (after.eq[slot] !== before.eq[slot]) { const code = sv(slot, after.eq[slot]); if (!cat || cat[code]) eqs.push(async () => {
+      /* a free default the server has not handed out yet (stock suit, first dial): take it for nothing, then put it on */
+      try { await api.equip(slot, code); } catch (e) { if (e.code === 'MOTO_INV_NOT_OWNED' && cat && cat[code] && !cat[code].price) { await api.buy(code, 1); await api.equip(slot, code); } else throw e; } }); }
+    if (!ops.length && !eqs.length && !sells.length) return chain;
+    chain = chain.then(async () => {
+      try { let coins = null; for (const f of ops) { const d = await f(); if (d && d.coins != null) coins = d.coins; } for (const f of eqs) await f(); for (const f of sells) { const d = await f(); if (d && d.coins != null) coins = d.coins; } if (coins != null && ctx !== 'race') { save.coins = coins; persist(); redraw(); } }
+      catch (e) { if (ctx !== 'race') { putEco(before); persist(); } say(e.message || 'Lỗi máy chủ.', true); try { await pull(); } catch (e2) { redraw(); } }
+    });
+    return chain;
+  };
+  /* progress and settings: one document, written a few seconds after the last change */
+  const progData = () => ({ best: save.best, rec: save.rec, cups: save.cups, stats: save.stats, badges: save.badges, boss: save.boss, laps: save.laps, tourBy: save.tourBy, grudge: save.grudge, tutDone: save.tutDone,
+    settings: { lang: save.lang, gfx: save.gfx, tod: save.tod, wx: save.wx, racers: save.racers, mode: save.mode, map: save.map, route: save.route, perf: save.perf, touch: save.touch } });
+  const useProgress = (d) => { if (!d) return; for (const k of ['best', 'rec', 'cups', 'stats', 'badges', 'boss', 'laps', 'tourBy', 'grudge']) if (d[k] && typeof d[k] === 'object') save[k] = d[k]; if (d.tutDone) save.tutDone = true;
+    const st = d.settings || {}; for (const k of ['gfx', 'tod', 'wx', 'racers', 'mode', 'map', 'route', 'perf', 'touch']) if (st[k] != null) save[k] = st[k]; save.stats = Object.assign({ ko: 0, wheelie: 0, races: 0, wins: 0, escapes: 0, km: 0 }, save.stats); if (!MAPS.some((m) => m.id === save.map)) save.map = MAPS[0].id; };
+  const pushProgress = async () => { const data = progData(), txt = JSON.stringify(data); if (txt === progSent) return;
+    try { const d = await api.putProgress(data, progVer); progVer = d.version; progSent = txt; }
+    catch (e) { if (e.code === 'MOTO_PROGRESS_CONFLICT') { const sv2 = e.data && (e.data.version != null ? e.data : e.data.data); try { const g = sv2 && sv2.version != null ? sv2 : await api.getProgress(); progVer = g.version | 0; const d = await api.putProgress(data, progVer); progVer = d.version; progSent = txt; } catch (e2) { /* next change tries again */ } } } };
+  onPersist = () => { if (!live()) return; clearTimeout(progT); progT = setTimeout(() => { chain = chain.then(pushProgress); }, 4000); };
+  /* a race: note what the rider had at the start; at the end report what was used, then the result */
+  const raceStart = () => { if (live() && !raceEco) raceEco = eco(); };
+  const raceFlush = () => { if (!raceEco) return chain; const b = raceEco; raceEco = null; return live() ? sync(b, 'race') : chain; };
+  const finish = (r) => { if (!live()) { raceEco = null; return; } raceFlush();
+    chain = chain.then(async () => {
+      try { let d = null; if (r.win && !map.mode) d = await api.submitResult({ map_id: map.id, laps: LAPS, racers: r.racers, rank: r.pos, time_ms: Math.max(1, Math.round(r.time * 1000)), kos: r.kos | 0, missions_done: r.missions.slice(0, 3), bike_id: save.style, build: BUILD_TAG });
+        if (d) { save.coins = d.coins; const el = $('endMsn'); if (el) el.insertAdjacentHTML('beforeend', '<div class="ok"><span>' + tr('Máy chủ ghi nhận') + ': +' + (d.coins_earned | 0) + ' xu' + (d.position ? ' · #' + d.position + ' ' + tr('bảng xếp hạng') : '') + '</span><b></b></div>'); persist(); redraw(); }
+        else await pull(); }
+      catch (e) { if (e.code !== 'MOTO_RACE_MAP_NOT_FOUND') say(e.message || 'Không gửi được kết quả.', true); try { await pull(); } catch (e2) { /* stays as it is */ } }
+    }); };
+  /* the leaderboard of the selected map, on the records screen */
+  const board = () => { const el = $('recLb'); if (!API.on || API.features.leaderboard === false) { el.hidden = true; return; } const m = MAPS.find((z) => z.id === save.map) || MAPS[0]; el.hidden = false;
+    el.innerHTML = '<h3>' + tr('BẢNG XẾP HẠNG') + ' · ' + m.name + '</h3><p>…</p>';
+    api.leaderboard(m.id, lapsOf(m), 20).then((d) => { const L = (d && d.entries) || []; el.innerHTML = '<h3>' + tr('BẢNG XẾP HẠNG') + ' · ' + m.name + (d && d.laps ? ' · ' + d.laps + ' ' + tr('vòng') : '') + '</h3>' + (L.length ? '<ol>' + L.map((q) => '<li><b>' + q.position + '</b><span>' + String(q.display_name || '').replace(/[&<>"]/g, '') + '</span><i>' + fmtT(q.time_ms / 1000) + '</i></li>').join('') + '</ol>' : '<p>' + tr('Chưa có ai lập thành tích trên map này.') + '</p>'); })
+      .catch((e) => { el.innerHTML = '<h3>' + tr('BẢNG XẾP HẠNG') + '</h3><p>' + (e.code === 'NET' ? tr('Không kết nối được máy chủ.') : (e.message || '')) + '</p>'; }); };
+  const openShop = () => { if (!API.on) return; api.catalog().then((d) => { useCatalog(d && d.items); if (!$('ovShop').hidden) renderShop(); }).catch(() => {}); if (live()) chain = chain.then(() => pull().catch(() => {})); };
+  const noCheat = () => API.on && API.features.cheat === false;
+  /* start-up: settings from the server, then the signed-in player's things */
+  const boot = async () => {
+    if (!API.on) return;
+    try { const c = await api.getConfig(); const need = parseInt(String(c.min_build || '').replace(/\D/g, ''), 10), have = parseInt(BUILD_TAG.replace(/\D/g, ''), 10); if (need && have && have < need) say('Bản game này đã cũ, hãy tải lại trang để cập nhật.', true); else if (c.notice && c.notice.text) say(c.notice.text); $('authFpBtn').hidden = !(c.features && c.features.forgot_password); } catch (e) { /* offline: carry on locally */ }
+    try { const d = await api.catalog(); useCatalog(d && d.items); } catch (e) { /* local prices */ }
+    if (!API.signedIn) return;
+    try { await api.profile(); const inv = await api.inventory(); ready = true; useInventory(inv);
+      const g = await api.getProgress(); progVer = g.version | 0; if (g.data) { useProgress(g.data); progSent = JSON.stringify(progData()); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } redraw(); } else await pushProgress();
+      say('Đã đồng bộ với máy chủ.'); }
+    catch (e) { if (e.code === 'NET') say('Không kết nối được máy chủ, đang chơi với dữ liệu trên máy.', true); }
+  };
+  new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
+  return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
+})();
+const BUILD_TAG = 'v73';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
   const M0 = $('authM'), msg = (t, ok) => { const e = $('authMsg'); e.textContent = t || ''; e.className = ok ? 'ok' : ''; }; let tab = 'in';
-  const show = () => { $('authIn').hidden = !!USER; $('authOut').hidden = !USER; $('authWho').textContent = USER; document.querySelectorAll('#authTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); $('authP2Row').hidden = tab !== 'up'; $('authGo').textContent = tab === 'up' ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP'; $('authNote').textContent = tab === 'up' ? 'Tài khoản mới nhận luôn tiến trình bạn đang chơi.' : 'Mỗi tài khoản có tiến trình riêng.'; msg(''); };
+  const show = () => { $('authIn').hidden = !!USER; $('authOut').hidden = !USER; $('authWho').textContent = USER; document.querySelectorAll('#authTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab)); $('authP2Row').hidden = tab !== 'up'; $('authERow').hidden = !(API.on && tab === 'up'); $('authU').maxLength = API.on && tab === 'in' ? 120 : 20; $('authCp').hidden = !(API.on && API.signedIn); $('authFp').hidden = true; if (!USER) $('authF').hidden = false; $('authGo').textContent = tab === 'up' ? 'ĐĂNG KÝ' : 'ĐĂNG NHẬP'; $('authNote').textContent = API.on ? (tab === 'up' ? 'Xu và vật phẩm của tài khoản được lưu trên máy chủ.' : 'Đăng nhập bằng tên đăng nhập hoặc email.') : tab === 'up' ? 'Tài khoản mới nhận luôn tiến trình bạn đang chơi.' : 'Mỗi tài khoản có tiến trình riêng.'; msg(''); };
   const setBtn = () => { const b = $('btnAcc'); b.textContent = USER ? '● ' + USER : 'ĐĂNG NHẬP'; b.classList.toggle('in', !!USER); };
   const go = (name) => { persist(); try { if (name) localStorage.setItem('motobrawl.user', name); else localStorage.removeItem('motobrawl.user'); } catch (e) { msg('Trình duyệt không cho lưu dữ liệu.'); return; } msg(name ? 'Thành công. Đang tải lại…' : 'Đã đăng xuất. Đang tải lại…', true); setTimeout(() => { try { location.reload(); } catch (e) { msg('Hãy tải lại trang để hoàn tất.', true); } }, 500); };
   $('btnAcc').addEventListener('click', () => { M0.hidden = false; show(); if (!USER) setTimeout(() => $('authU').focus(), 50); });
   $('authX').addEventListener('click', () => { M0.hidden = true; }); M0.addEventListener('click', (ev) => { if (ev.target === M0) M0.hidden = true; });
   $('authTabs').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; tab = b.dataset.t; show(); });
-  $('authOutBtn').addEventListener('click', () => go(''));
+  $('authOutBtn').addEventListener('click', () => { if (API.on && API.signedIn) { msg('Đang đăng xuất…', true); api.logout().then(() => go('')); } else go(''); });
+  /* with the backend: accounts live on the server */
+  const busy = (on) => { for (const id of ['authGo', 'fpSend', 'fpGo', 'cpGo']) $(id).disabled = on; };
+  const viaServer = async (u, pw) => {
+    if (tab === 'up') { const em = $('authE').value.trim(); if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) { msg('Tên đăng nhập 3–20 ký tự: chữ không dấu, số, dấu _'); return; } if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg('Email chưa đúng.'); return; } if (pw !== $('authP2').value) { msg('Hai mật khẩu chưa khớp.'); return; } }
+    else if (u.length < 3) { msg('Nhập tên đăng nhập hoặc email.'); return; }
+    busy(true); msg('Đang kết nối…', true);
+    try { const usr = tab === 'up' ? await api.register(u, $('authE').value.trim(), pw) : await api.login(u, pw); try { if (tab === 'up') localStorage.setItem('motobrawl.v2:u:' + usr.username, JSON.stringify(save)); } catch (e) { /* starts fresh */ } go(usr.username); }
+    catch (e) { msg(tr(e.message || 'Lỗi máy chủ.')); } finally { busy(false); }
+  };
+  $('authFpBtn').addEventListener('click', () => { $('authF').hidden = true; $('authFp').hidden = false; msg(''); });
+  $('fpBack').addEventListener('click', () => { $('authFp').hidden = true; $('authF').hidden = false; msg(''); });
+  $('fpSend').addEventListener('click', async () => { const em = $('fpE').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg('Email chưa đúng.'); return; } busy(true); try { await api.forgotPassword(em); msg('Nếu email đã đăng ký, mã đặt lại đã được gửi.', true); } catch (e) { msg(tr(e.message || 'Lỗi máy chủ.')); } finally { busy(false); } });
+  $('fpGo').addEventListener('click', async () => { const em = $('fpE').value.trim(), cd = $('fpC').value.trim(), np = $('fpP').value; if (!/^\d{6}$/.test(cd)) { msg('Mã gồm 6 chữ số.'); return; } if (np.length < 6) { msg('Mật khẩu cần ít nhất 6 ký tự.'); return; } busy(true); try { await api.resetPassword(em, cd, np); msg('Đã đặt lại mật khẩu. Hãy đăng nhập.', true); $('authFp').hidden = true; $('authF').hidden = false; } catch (e) { msg(tr(e.message || 'Lỗi máy chủ.')); } finally { busy(false); } });
+  $('cpGo').addEventListener('click', async () => { const o = $('cpO').value, n2 = $('cpN').value; if (o.length < 6 || n2.length < 6) { msg('Mật khẩu cần ít nhất 6 ký tự.'); return; } busy(true); try { await api.changePassword(o, n2); $('cpO').value = ''; $('cpN').value = ''; msg('Đã đổi mật khẩu.', true); } catch (e) { msg(tr(e.message || 'Lỗi máy chủ.')); } finally { busy(false); } });
+  API.onSignOut = () => { try { localStorage.removeItem('motobrawl.user'); } catch (e) { /* ignore */ } NET.say('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.', true); };
   $('authF').addEventListener('submit', async (ev) => { ev.preventDefault(); const u = $('authU').value.trim(), pw = $('authP').value, a = accs(), key = u.toLowerCase();
+    if (API.on) { if (pw.length < 6) { msg('Mật khẩu cần ít nhất 6 ký tự.'); return; } await viaServer(u, pw); return; }
     if (!/^[\p{L}\p{N}_.-]{3,20}$/u.test(u)) { msg('Tên đăng nhập 3–20 ký tự: chữ, số, dấu _ . -'); return; }
     if (pw.length < 6) { msg('Mật khẩu cần ít nhất 6 ký tự.'); return; }
     if (tab === 'up') { if (pw !== $('authP2').value) { msg('Hai mật khẩu chưa khớp.'); return; } if (a[key]) { msg('Tên này đã có người dùng trên máy này.'); return; }
       const salt = Math.random().toString(36).slice(2) + Date.now().toString(36); a[key] = { name: u, salt, h: await hash(salt + pw) }; if (!putAccs(a)) { msg('Trình duyệt không cho lưu dữ liệu.'); return; }
       try { localStorage.setItem('motobrawl.v2:u:' + u, JSON.stringify(save)); } catch (e) { /* starts fresh */ } go(u); }
     else { const r = a[key]; if (!r || r.h !== await hash(r.salt + pw)) { msg('Sai tên đăng nhập hoặc mật khẩu.'); return; } go(r.name); } });
-  setBtn(); }
+  setBtn(); NET.boot(); }
 $('pvClose').addEventListener('click', closePrev); $('bikePrev').addEventListener('click', (ev) => { if (ev.target === $('bikePrev')) closePrev(); });
-$('pvBuy').addEventListener('click', () => { const it = pvItem(pv.id); if (!it) return; const q = it.q; if (!it.own) { if (save.coins < q.price) return; save.coins -= q.price; (it.ch ? save.chars : save.bikes)[q.id] = true; audio.coin(); } if (it.ch) save.char = q.id; else save.style = q.id; applyPaint(); persist(); renderShop(); pvBtn(); });
+$('pvBuy').addEventListener('click', () => { const b4 = NET.live() ? NET.eco() : null; pvBuyClick(); if (b4) NET.sync(b4, 'shop'); });
+function pvBuyClick() { const it = pvItem(pv.id); if (!it) return; const q = it.q; if (!it.own) { if (save.coins < q.price) return; save.coins -= q.price; (it.ch ? save.chars : save.bikes)[q.id] = true; audio.coin(); } if (it.ch) save.char = q.id; else save.style = q.id; applyPaint(); persist(); renderShop(); pvBtn(); }
 /* Inventory: everything owned, in one place, to look at, put on, or sell back at half price */
 let invSel = null, invAsk = null;
 const sellOf = (n) => Math.round(n * 0.5);
@@ -2658,7 +2764,8 @@ function invAct(b) {
   return false;
 }
 $('shopTabs').addEventListener('click', (ev) => { const t = ev.target.closest('button'); if (!t) return; shopTab = t.dataset.tab; renderShop(); $('items').scrollTop = 0; });
-$('items').addEventListener('click', (ev) => {
+$('items').addEventListener('click', (ev) => { const b4 = NET.live() ? NET.eco() : null; shopClick(ev); if (b4) NET.sync(b4, 'shop'); });
+function shopClick(ev) {
   const b = ev.target.closest('button'); if (!b || b.disabled) return;
   if (shopTab === 'inv') { if (invAct(b)) { persist(); renderShop(); } return; }
   if (b.dataset.chr) { const q = CHARS.find((z) => z.id === b.dataset.chr); if (ev.target.closest('.pv') || (!save.chars[q.id] && q.price > 0)) { openPrev('c:' + q.id); return; } save.char = q.id; applyPaint(); persist(); renderShop(); return; }
@@ -2674,8 +2781,8 @@ $('items').addEventListener('click', (ev) => {
   else if (b.dataset.paint) { const q = PAINTS.find((z) => z.id === b.dataset.paint); if (!save.paints[q.id]) { if (save.coins < q.price) return; save.coins -= q.price; save.paints[q.id] = true; audio.coin(); } save.paint = q.id; applyPaint(); }
   else if (b.dataset.up) { const u = UPGRADES.find((q) => q.id === b.dataset.up), lv = save[u.id] | 0; if (lv < u.max && save.coins >= u.prices[lv]) { save.coins -= u.prices[lv]; save[u.id] = lv + 1; audio.start(); audio.coin(); } }
   persist(); renderShop();
-});
-const openShop = () => { renderShop(); $('ovShop').hidden = false; };
+}
+const openShop = () => { renderShop(); $('ovShop').hidden = false; NET.openShop(); };
 $('btnShop').addEventListener('click', openShop); $('btnShop2').addEventListener('click', openShop);
 $('btnShopClose').addEventListener('click', () => { $('ovShop').hidden = true; renderMenu(); });
 const setRacers = (v) => { save.racers = clamp(v | 0, 4, 30); $('racers').value = save.racers; $('racersVal').textContent = save.racers; persist(); if (state === 'menu' && world) attract(); };
@@ -2729,7 +2836,7 @@ function renderCup() {
 }
 const applyLang = () => { setLang(save.lang); document.documentElement.lang = save.lang; retranslate(); };
 $('optLang').addEventListener('click', () => { const i = LANGS.findIndex((l) => l[0] === save.lang); save.lang = LANGS[(i + 1) % LANGS.length][0]; persist(); applyLang(); syncOpts(); });
-setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free; $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
+setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovRec').hidden && $('ovAbout').hidden; if (b) b.hidden = !(state === 'menu' || state === 'paused') || !free || NET.noCheat(); $('btnAbout').hidden = state !== 'menu' || !free; }, 300);
 /* About: what the game is, and who made the models it uses */
 { const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const render = () => {
@@ -2741,7 +2848,7 @@ setInterval(() => { const b = $('btnCheat'), free = $('ovShop').hidden && $('ovR
   $('btnAbout').addEventListener('click', () => { render(); $('ovAbout').hidden = false; });
   $('aboutClose').addEventListener('click', () => { $('ovAbout').hidden = true; }); } // the test button shows on the menu and the pause screen only
 setTimeout(bgStart, 20000); // safety: never leave the queue shut if the first screen is bypassed
-setInterval(() => { const v = $('buildTag'); if (v) v.textContent = 'v72 · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
+setInterval(() => { const v = $('buildTag'); if (v) v.textContent = BUILD_TAG + ' · ' + BUILD_ID + (HDA ? ' · HD' : ' · nhẹ') + ' · mô hình ' + (asDone + bgDone - asFail) + '/' + (asAll + bgAll) + (bgDone < bgAll ? ' (đang tải nền)' : '') + (asFail ? ' · LỖI ' + asFail + ': ' + (window.__mdlErr || '') : ''); }, 1000);
 const syncOpts = () => { $('optLang').innerHTML = 'NGÔN NGỮ<b>' + (LANGS.find((l) => l[0] === save.lang) || LANGS[0])[1] + '</b>'; renderTour(); syncLaps(); $('optPerf').innerHTML = 'THÔNG SỐ<b>' + (save.perf ? 'Bật' : 'Tắt') + '</b>'; $('perf').hidden = !save.perf; $('optMode').innerHTML = 'CHẾ ĐỘ<b>' + (save.mode === 'tour' ? 'Phượt' : save.mode === 'cup' ? 'Giải đấu' : 'Đua') + '</b>'; $('ovMenu').classList.toggle('tour', save.mode === 'tour'); $('ovMenu').classList.toggle('cup', save.mode === 'cup'); renderCup(); $('optTime').innerHTML = 'THỜI ĐIỂM<b>' + (TIMES.find((q) => q.id === save.tod) || TIMES[0]).name + '</b>'; $('optWx').innerHTML = 'THỜI TIẾT<b>' + (WEATHERS.find((q) => q.id === save.wx) || WEATHERS[0]).name + '</b>'; $('optGfx').innerHTML = 'ĐỒ HỌA<b>' + (save.gfx === 'std' ? 'Thường' : 'HD') + '</b>'; };
 $('optTime').addEventListener('click', () => { save.tod = cyc(TIMES, save.tod).id; persist(); syncOpts(); });
 $('optMode').addEventListener('click', () => { save.mode = save.mode === 'race' ? 'cup' : save.mode === 'cup' ? 'tour' : 'race'; persist(); syncOpts(); });
@@ -2823,7 +2930,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg,
+    manual: (m) => { manual = m; }, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
@@ -2874,9 +2981,9 @@ if (DEBUG) {
   });
   $('cheatClose').addEventListener('click', close);
   let xs = [], taps = [];
-  window.addEventListener('keydown', (ev) => { if (ev.code === 'F2' || ev.code === 'Backquote') { ev.preventDefault(); $('cheatM').hidden ? $('btnCheat').click() : $('cheatMX').click(); return; } if (ev.code === 'Escape' && !$('cheatM').hidden) { ev.preventDefault(); ev.stopPropagation(); $('cheatMX').click(); } }, true);
+  window.addEventListener('keydown', (ev) => { if (ev.code === 'F2' || ev.code === 'Backquote') { ev.preventDefault(); if (NET.noCheat()) return; $('cheatM').hidden ? $('btnCheat').click() : $('cheatMX').click(); return; } if (ev.code === 'Escape' && !$('cheatM').hidden) { ev.preventDefault(); ev.stopPropagation(); $('cheatMX').click(); } }, true);
   void open; void xs;
-  window.addEventListener('touchstart', (ev) => { if (ev.touches.length !== 3) return; const t = performance.now(); taps = taps.filter((q) => t - q < 2200); taps.push(t); if (taps.length >= 3) { taps = []; if ($('cheatM').hidden) $('btnCheat').click(); } }, { passive: true, capture: true });
+  window.addEventListener('touchstart', (ev) => { if (ev.touches.length !== 3) return; const t = performance.now(); taps = taps.filter((q) => t - q < 2200); taps.push(t); if (taps.length >= 3) { taps = []; if ($('cheatM').hidden && !NET.noCheat()) $('btnCheat').click(); } }, { passive: true, capture: true });
   if (DEBUG) window.__moto.cheat = (c) => CODES[c] && CODES[c]();
 }
 
