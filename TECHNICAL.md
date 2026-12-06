@@ -1,6 +1,6 @@
 # MOTO BRAWL 3D — Tài liệu kỹ thuật
 
-Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v92**.
+Tài liệu này mô tả cách mã nguồn được tổ chức, cách build, cách mô hình 3D được xử lý và nạp, và các quy ước cần biết khi sửa game. Trạng thái tương ứng bản **v95**.
 
 ## 1. Tổng quan
 
@@ -193,7 +193,7 @@ Khi đang chạy bộ nhặt xe, các phím lái (mũi tên / WASD) điều khi�
 
 ## 14. Backend (dev100-api-center)
 
-From v92 the game can run against the backend at `https://dev100-api-center.nhutnm.id.vn/api/v1/motobrawl` (20 endpoints: accounts, shop, inventory, race results, leaderboard, progress, config).
+From v95 the game can run against the backend at `https://dev100-api-center.nhutnm.id.vn/api/v1/motobrawl` (20 endpoints: accounts, shop, inventory, race results, leaderboard, progress, config).
 
 - `src/api.js` is the client. `src/main.js` holds the online layer (`NET`): with a player signed in, the server owns coins, items and what is equipped; a shop click changes the local save at once and the difference is then sent as buy / sell / upgrade / equip calls, and undone if the server refuses.
 - Signed out, or with no backend reachable, the game plays from local storage exactly as before.
@@ -210,7 +210,7 @@ From v92 the game can run against the backend at `https://dev100-api-center.nhut
 
 For a local test without the function, a file with `self.MOTO_API = { base, appId, appSecret }` also works (direct signing in the browser); keep such a file out of git.
 
-## 15. Tải nhanh và cache (v92)
+## 15. Tải nhanh và cache (v95)
 
 - `build.sh` chạy `mdlv.mjs` trước khi đóng gói: tạo `src/mdlv.js` chứa mã băm 8 ký tự của từng file model trong `dist/` và `dist/hd/`. Game gọi `tên.js?v=<mã>`, nên file không đổi giữ nguyên địa chỉ qua các bản build.
 - `dist/vercel.json` đặt `Cache-Control: immutable, 1 năm` cho mọi `.js` có `?v=` hoặc `?b=`; `/api/*` là `no-store`.

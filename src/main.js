@@ -713,7 +713,7 @@ const sparkAt = (s, x, y, n, hex, speed, life, v = 0) => { T.frame(s, f3); bv.co
 
 /* ================= input ================= */
 const key = { left: false, right: false, up: false, down: false, nitro: false, wheelie: false, say: false };
-let hitQueued = false, kickQueued = false, sayQ = false, capQ = false, warmT = 0;
+let hitQueued = false, kickQueued = false, sayQ = false, capQ = false, warmT = 0, swipeSteer = 0;
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro', KeyC: 'wheelie', KeyQ: 'wheelie', KeyV: 'say', KeyF: 'say', KeyK: 'side' };
 window.addEventListener('keydown', (ev) => {
   if (ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '')) return; // typing in a form field is not driving
@@ -944,7 +944,7 @@ function resetRace() {
   Object.assign(cop, { on: false, state: 'off', tg: -1 }); copCar.grp.visible = copMoto.grp.visible = false; copPool.visible = false; patrolT = rand(25, 45) / Math.max(0.4, map.police || 1);
   peds.forEach((p) => { p.on = false; p.o.grp.visible = false; }); dogs.forEach((d) => { d.on = false; d.o.grp.visible = false; });
   for (const q of cows) { q.on = false; q.o.grp.visible = false; q.w = null; } for (const a of WILD) a.q = null; dragonOff(); cowT = rand(6, 14);
-  rollMissions(); player.copKo = 0;
+  rollMissions(); player.copKo = 0; ghStart();
   for (const q of movers) spawnMover(q, 60, 520);
   world.timeTo(map.theme, 0); applyWeather(); todT = rand(110, 180); wxT = rand(28, 55); envChip();
   if (map.mode === 'tour') { nR = 0; const c = save.tour; if (c && c.stage === map.stage && c.fuel != null) { Object.assign(player, { fuel: c.fuel, stam: c.stam, hp: Math.max(20, c.hp), ko: c.ko | 0, escapes: c.escapes | 0, stunt: c.stunt | 0, falls: c.falls | 0 }); raceTime = c.time || 0; } }
@@ -1142,8 +1142,52 @@ function updateServe(dt) {
   else { p.mode = 'ride'; p.v = 12; p.xv = 0; p.invuln = 2.5; p.srv = null; }
 }
 const t2 = {}; function setText2(id, v) { if (t2[id] !== v) { t2[id] = v; $(id).textContent = v; } }
+/* ================= ghost of your best run =================
+   While you race, where the bike is gets written down eight times a second. A win that beats the stored run for this map and lap count replaces it.
+   Next time on the same map a pale ghost bike rides that run again beside you. Kept in this browser only, one ghost per map and lap count. */
+const GH = { rec: [], acc: 0, run: null, bike: null, beat: false, DT: 0.125 };
+const ghKey = () => SAVE_KEY + ':ghost:' + map.id + ':' + LAPS;
+function ghStart() { GH.rec = []; GH.acc = 0; GH.run = null; GH.beat = false; if (GH.bike) GH.bike.root.visible = false; if (map.mode || inCup()) return;
+  try { const g = JSON.parse(localStorage.getItem(ghKey()) || 'null'); if (g && g.t > 0 && Array.isArray(g.d) && g.d.length > 30) GH.run = g; } catch (e) { /* no ghost */ }
+  if (GH.run && !GH.bike) { const b = M.makeBike({ paint: 0x9fe8ff, accent: 0x9fe8ff, suit: 0x9fe8ff, suit2: 0x9fe8ff, helmet: 0xffffff, hump: 0x9fe8ff }, { style: 'sport' }), mt = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.3, depthWrite: false });
+    b.root.traverse((o) => { if (o.isMesh) { o.material = mt; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 3; } }); b.root.visible = false; scene.add(b.root); GH.bike = b; }
+  if (GH.run) setTimeout(() => { if (state === 'play' || state === 'countdown') banner(tr('BÓNG MA KỶ LỤC') + ' ' + fmtT(GH.run.t) + ' — ' + tr('VƯỢT QUA NÓ!'), 'good', 2.4); }, 3600); }
+function ghRecord(dt) { if (map.mode || GH.rec.length > 30000) return; GH.acc += dt; while (GH.acc >= GH.DT) { GH.acc -= GH.DT; const p = player, off = p.mode !== 'ride'; GH.rec.push(Math.round((off ? p.bs : p.s) * 10), Math.round((off ? p.bx : p.x) * 100), Math.round((off ? 0 : p.lean) * 100)); } }
+function ghSave(win) { GH.beat = false; if (!win || map.mode || inCup() || GH.rec.length < 90) return; if (GH.run && raceTime >= GH.run.t) return; GH.beat = !!GH.run;
+  try { localStorage.setItem(ghKey(), JSON.stringify({ t: +raceTime.toFixed(2), d: GH.rec })); } catch (e) { /* storage full: the ghost is simply not kept */ } }
+function ghDraw() { const g = GH.run, b = GH.bike; if (!b) return; if (!g || (state !== 'play' && state !== 'countdown')) { b.root.visible = false; return; }
+  const n = g.d.length / 3, f = Math.max(0, raceTime) / GH.DT, i = Math.min(n - 2, Math.floor(f)), k = clamp(f - i, 0, 1); if (f >= n - 1) { b.root.visible = false; return; }
+  const a = i * 3, s0 = g.d[a] / 10, s1 = g.d[a + 3] / 10, s = lerp(s0, s1, k), x = lerp(g.d[a + 1], g.d[a + 4], k) / 100, ln = lerp(g.d[a + 2], g.d[a + 5], k) / 100;
+  /* fade out when it sits right on top of the player, so it never hides the road ahead */
+  const d = Math.hypot((T.OPEN ? s - player.s : T.wrap(s - player.s)), x - player.x); b.root.visible = d > 2.2; if (b.root.visible) poseBike(b, { s, x, v: (s1 - s0) / GH.DT }, ln, 0, 0, 0, 0, 0); }
+
+/* ================= result screen: stars pop, numbers count up, coins fly to the wallet, career bar moves ================= */
+let endSeq = 0;
+const careerN = () => MAPS.filter((m) => !m.open && (save.best[m.id] | 0) > 0 && save.best[m.id] <= 3).length, careerAll = MAPS.filter((m) => !m.open).length;
+function endJuice(o) { const my = ++endSeq, live = () => my === endSeq && state === 'end', at = (ms, fn) => setTimeout(() => { if (live()) fn(); }, REDUCED ? 0 : ms);
+  const stars = [...$('endStars').children], wal = $('endWalletN'), bar = $('endProg').querySelector('i');
+  stars.forEach((s) => { s.classList.remove('on', 'pop'); }); $('endStars').hidden = !o.win;
+  const count = (el, from, to, ms, fmt, tick) => { const t0 = performance.now(); const step = () => { if (!live()) return; const k = REDUCED ? 1 : clamp((performance.now() - t0) / ms, 0, 1), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e; el.textContent = fmt(v); if (k < 1) requestAnimationFrame(step); }; step(); if (tick && !REDUCED) for (let i = 0; i < 8; i++) at(i * ms / 8, () => audio.tone(900 + i * 70, 900 + i * 70, 0.04, 0.12, 'square', 0, null, 0, 4000)); };
+  wal.textContent = o.wallet0.toLocaleString(); $('ePos').textContent = o.posTxt; $('eKo').textContent = '0'; $('eTime').textContent = '0:00'; $('eCoin').textContent = '+0';
+  bar.style.transition = 'none'; bar.style.width = (100 * o.car0 / careerAll) + '%'; $('endProgT').textContent = tr('SỰ NGHIỆP') + ' · ' + o.car0 + '/' + careerAll + ' ' + tr('MAP LÊN BỤC');
+  for (let i = 0; i < o.stars; i++) at(260 + i * 340, () => { stars[i].classList.add('on', 'pop'); audio.tone(660 + i * 220, 660 + i * 220, 0.16, 0.3, 'triangle'); if (i === 2) { flash(); audio.coin(); } });
+  const t1 = o.win ? 260 + o.stars * 340 + 120 : 200;
+  at(t1, () => count($('eKo'), 0, o.ko, 350, (v) => String(Math.round(v))));
+  at(t1 + 250, () => count($('eTime'), 0, o.time, 600, (v) => fmtT(v)));
+  at(t1 + 700, () => count($('eCoin'), 0, o.gain, 800, (v) => '+' + Math.round(v).toLocaleString(), true));
+  at(t1 + 1500, () => { /* coins leave the COIN box and land in the wallet */
+    const a = $('eCoin').getBoundingClientRect(), b = $('endWallet').getBoundingClientRect(), host = $('ovEnd'), N = REDUCED || o.gain <= 0 ? 0 : 12;
+    for (let i = 0; i < N; i++) { const c = document.createElement('i'); c.className = 'flyc'; c.style.left = (a.left + a.width / 2 - 9 + (Math.random() - 0.5) * 40) + 'px'; c.style.top = (a.top + a.height / 2 - 9 + (Math.random() - 0.5) * 16) + 'px'; host.appendChild(c);
+      setTimeout(() => { c.style.transform = `translate(${b.left + 12 - parseFloat(c.style.left)}px, ${b.top + b.height / 2 - 9 - parseFloat(c.style.top)}px) scale(.6)`; c.style.opacity = '0.9'; }, 30 + i * 45);
+      setTimeout(() => { c.remove(); if (live()) { audio.tone(1500 + (i % 4) * 120, 1500 + (i % 4) * 120, 0.05, 0.14, 'square', 0, null, 0, 4000); $('endWallet').classList.remove('bump'); void $('endWallet').offsetWidth; $('endWallet').classList.add('bump'); } }, 30 + i * 45 + 560); }
+    at(REDUCED ? 0 : 420, () => count(wal, o.wallet0, save.coins, 900, (v) => Math.round(v).toLocaleString()));
+    /* the server may still correct the wallet after its own sums: show whatever the save holds once everything has settled */
+    at(2600, () => { wal.textContent = save.coins.toLocaleString(); }); });
+  at(t1 + 1900, () => { const c1 = careerN(); bar.style.transition = 'width .9s cubic-bezier(.2,.8,.2,1)'; bar.style.width = (100 * c1 / careerAll) + '%'; $('endProgT').textContent = tr('SỰ NGHIỆP') + ' · ' + c1 + '/' + careerAll + ' ' + tr('MAP LÊN BỤC') + (o.unlocked ? ' · ' + tr('MỞ KHOÁ') + ': ' + tr(o.unlocked) : ''); if (c1 > o.car0 || o.unlocked) { audio.lap(); $('endProg').classList.add('up'); } else $('endProg').classList.remove('up'); });
+}
 function endRace(kind) {
-  const n = nR + 1, win = kind === 'win';
+  const n = nR + 1, win = kind === 'win', wallet0 = save.coins, car0 = careerN(), mi0 = MAPS.indexOf(MAPS.find((q) => q.id === map.id)), next0 = mi0 >= 0 && MAPS[mi0 + 1] && !MAPS[mi0 + 1].open && !unlocked(mi0 + 1) ? MAPS[mi0 + 1] : null;
+  ghSave(win);
   const pos = win ? 1 + finished : n;
   const base = win ? Math.round(reward(pos, n) * clamp(LAPS / map.laps, 0.25, 2)) : 60, bonus = earned(), total = base + bonus;
   raceResult = { kind, pos, total };
@@ -1166,7 +1210,7 @@ function endRace(kind) {
   raceResult.total += mc; save.coins += mc;
   { const st = save.stats, p = player; st.races = (st.races | 0) + 1; if (win && pos === 1) st.wins = (st.wins | 0) + 1; st.ko = (st.ko | 0) + p.ko; st.escapes = (st.escapes | 0) + p.escapes; st.wheelie = Math.max(st.wheelie || 0, p.whBest || 0); st.km = (st.km || 0) + Math.max(0, p.s) / 1000;
     if (!map.mode) { const r = save.rec[map.id] || (save.rec[map.id] = {}); r.newT = win && (!r.t || raceTime < r.t); if (r.newT) r.t = raceTime; r.ko = Math.max(r.ko | 0, p.ko); if (win && isBossMap(map) && rivals[0].boss && !rivals[0].fin) save.boss[map.id] = true; } }
-  $('endMsn').innerHTML = cupHtml + msnHtml(true) + (!map.mode && save.rec[map.id] && save.rec[map.id].newT ? '<div class="ok"><span>★ KỶ LỤC MỚI: ' + fmtT(raceTime) + '</span><b></b></div>' : '') + (win && isBossMap(map) && save.boss[map.id] ? '<div class="ok"><span>★ ĐÃ HẠ TRÙM ' + rivals[0].name.toUpperCase() + '</span><b></b></div>' : '');
+  $('endMsn').innerHTML = cupHtml + msnHtml(true) + (!map.mode && save.rec[map.id] && save.rec[map.id].newT ? '<div class="ok"><span>★ KỶ LỤC MỚI: ' + fmtT(raceTime) + '</span><b></b></div>' : '') + (win && isBossMap(map) && save.boss[map.id] ? '<div class="ok"><span>★ ĐÃ HẠ TRÙM ' + rivals[0].name.toUpperCase() + '</span><b></b></div>' : '') + (GH.beat ? '<div class="ok"><span>★ ' + tr('ĐÃ VƯỢT BÓNG MA CỦA CHÍNH MÌNH') + '</span><b></b></div>' : '');
   save.coins += total;
   if (win && (!save.best[map.id] || pos < save.best[map.id])) save.best[map.id] = pos;
   persist();
@@ -1176,7 +1220,8 @@ function endRace(kind) {
   $('endTitle').className = 'ttl ' + (win && pos <= 3 ? 'win' : win ? '' : 'lose');
   $('endSub').textContent = (win ? `Thưởng hạng ${base}` : `An ủi ${base}`) + ` · hạ gục ${player.ko * 15}` + (player.escapes ? ` · cắt đuôi ${player.escapes * 60}` : '') + ` · tổng ví ${save.coins}`;
   $('ePos').textContent = win ? pos + '/' + n : 'DNF'; $('eKo').textContent = player.ko; $('eTime').textContent = fmtT(raceTime); $('eCoin').textContent = '+' + raceResult.total;
-  if (win) { audio.lap(); audio.coin(); }
+  if (win) audio.lap();
+  endJuice({ win, stars: !win ? 0 : pos === 1 ? 3 : pos <= 3 ? 2 : 1, posTxt: win ? pos + '/' + n : 'DNF', ko: player.ko, time: raceTime, gain: Math.max(0, save.coins - wallet0), wallet0, car0, unlocked: next0 && unlocked(mi0 + 1) ? next0.name : '' });
   cop.state = cop.on ? 'leave' : cop.state;
   if (win) fwT = map.mode === 'tour' ? 9 : 14;
   if (win && !map.mode && world) setTimeout(() => { if (state === 'end') startCere(podium, cupDone); }, 900);
@@ -1226,7 +1271,7 @@ function updatePlayer(dt) {
   p.v -= 9.8 * 0.6 * (f0.g || 0) * dt; // climbing costs speed, descending gives it back
   p.v = clamp(p.v, 0, vTop);
   if (p.boost) { trauma = Math.max(trauma, 0.16); if (Math.random() < dt * 40) sparkAt(p.s - 2.2, p.x + rand(-0.15, 0.15), 0.7, 1, Math.random() < 0.7 ? 0x7cc8ff : 0xffc070, 3.5, 0.5, p.v * 0.35); }
-  const steer = clamp((key.right ? 1 : 0) - (key.left ? 1 : 0) + (save.touch.tilt ? tiltSteer : 0), -1, 1);
+  const steer = clamp((key.right ? 1 : 0) - (key.left ? 1 : 0) + (save.touch.tilt ? tiltSteer : 0) + swipeSteer, -1, 1);
   const grip = clamp(p.v / 9, 0, 1);
   // At walking pace the bars swing the whole bike round, so you can turn back or duck into a side street.
   // Brake and steer together to start the turn; once the bike is across the road it stays slow until it is straight again.
@@ -1430,7 +1475,7 @@ function updateOffBike(dt) {
   } else if (p.mode === 'run') {
     // on foot the rider is steered with the arrows / WASD; with no key held he heads for the bike by himself
     const ds = p.bs - p.s, dx = p.bx - p.x, d = Math.hypot(ds, dx); let sp = 8.2;
-    const ix = (key.right ? 1 : 0) - (key.left ? 1 : 0), iz = (key.up ? 1 : 0) - (key.down ? 1 : 0), manual = ix !== 0 || iz !== 0;
+    const ix = clamp((key.right ? 1 : 0) - (key.left ? 1 : 0) + (Math.abs(swipeSteer) > 0.2 ? swipeSteer : 0), -1, 1), iz = (key.up ? 1 : 0) - (key.down ? 1 : 0), manual = ix !== 0 || iz !== 0;
     let mx = d > 1e-3 ? dx / d : 0, mz = d > 1e-3 ? ds / d : 1; if (manual) { const n = Math.hypot(ix, iz); mx = ix / n; mz = iz / n; }
     // "Siêu tốc": a long burst of speed, one charge a go, three seconds between goes
     p.dashCd = Math.max(0, (p.dashCd || 0) - dt);
@@ -2386,6 +2431,7 @@ function present(dt) {
   riderShow(p.bike, !off);
   brakeLamp(p.bike, state === 'play' && p.mode === 'ride' && key.down && p.v > 0.5);
   runner.grp.visible = off || warmN > 0; if (warmN > 0) { warmN--; if (!off) runner.grp.position.copy(p.bike.root.position).setY(p.bike.root.position.y - 30); } // shown out of sight for a few frames so the first fall does not stall on uploads
+  ghDraw();
   let fr = off ? poseBike(p.bike, { s: p.bs, x: p.bx, v: p.bv }, p.blean, p.byaw, 0, 0, 0, 0) : poseBike(p.bike, p, (p.lean + (kicking ? -p.atkSide * 0.16 * ak : 0)) * (Math.cos(p.hd || 0) >= 0 ? 1 : -1), p.yaw - (p.hd || 0), hitting ? (W.all ? 2 : p.atkSide) : 0, hitting ? ak : 0, 0, kicking ? p.atkSide : 0, kicking ? ak : 0);
   for (const [arm, side] of [[p.bike.armL, -1], [p.bike.armR, 1]]) { const w = arm.weapon; w.visible = hitting && W.id !== 'fist' && (W.all || side === p.atkSide); if (w.visible) { w.material = W.id === 'bat' ? M.MAT.wood : W.id === 'chain' ? M.MAT.steel : M.MAT.shock; const t = W.id === 'bat' ? 1.7 : W.id === 'chain' ? 0.8 : 1.3; w.scale.set(t, W.id === 'bat' ? 0.85 : W.id === 'chain' ? 1.5 : 0.75, t); } }
   { const a = (off ? 0 : (p.wa || 0)) + Math.atan(T.frame(off ? p.bs : p.s, f3).g || 0); p.bike.roll.rotation.x = a + (off ? 0 : (p.jp || 0)); if (!off) p.bike.root.position.y += p.jy || 0; p.bike.roll.position.set(0, 0.7 * Math.sin(a), 0.7 * (1 - Math.cos(a))); }
@@ -2516,7 +2562,7 @@ function step(real) {
     if (countT > 0.85) { countT = 0; countN--; if (countN > 0) { showCount(String(countN)); audio.beep(false); } else { showCount('ĐI!'); audio.beep(true); setState('play'); } }
     updateCars(cheat.freeze ? 0 : dt);
   } else if (state === 'play') {
-    raceTime += dt;
+    raceTime += dt; ghRecord(dt);
     if (player.mode === 'ride') updatePlayer(dt); else { updateOffBike(dt); hitQueued = kickQueued = false; }
     const fd = cheat.freeze ? 0 : dt; // MADUNGYEN: everything on the road except the racers holds still
     updateEnv(dt); trafficTick(dt); updateGhost(dt); updateDebris(); updateBackup(fd);
@@ -2846,7 +2892,7 @@ const NET = (() => {
   new MutationObserver(() => { const st = document.body.dataset.state; if (st === 'countdown' || st === 'play') raceStart(); else if (st === 'menu') raceFlush(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   return { live, eco, sync, finish, board, openShop, noCheat, boot, say, get ready() { return ready; }, get chain() { return chain; } };
 })();
-const BUILD_TAG = 'v92';
+const BUILD_TAG = 'v95';
 /* Sign in / sign up. No server yet, so accounts live in this browser only: the name and a salted hash of the password, never the password itself. */
 { const accs = () => { try { return JSON.parse(localStorage.getItem('motobrawl.accounts') || '{}'); } catch (e) { return {}; } }, putAccs = (a) => { try { localStorage.setItem('motobrawl.accounts', JSON.stringify(a)); return true; } catch (e) { return false; } };
   const hash = async (txt) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { let h = 5381; for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0; return 'd' + (h >>> 0).toString(16); } };
@@ -3093,7 +3139,7 @@ if (DEBUG) {
     player, rivals, cars, cop, peds, dogs, key, T, renderer, scene, camera, save, MAPS, audio,
     get state() { return state; }, get world() { return world; }, get result() { return raceResult; }, get heat() { return heat; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, buildings: world.buildingCount, zones: world.zones.length, crosses: world.crosses.length, len: Math.round(T.LENGTH) }),
-    manual: (m) => { manual = m; }, bf: () => [bfN, +bfT.toFixed(2), bfWas, pNext], podG, pks, pkLook, pk: () => [pkShield, +pkGhost.toFixed(1), cheat.ghost], spill, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
+    manual: (m) => { manual = m; }, bf: () => [bfN, +bfT.toFixed(2), bfWas, pNext], GH, endRace, podG, pks, pkLook, pk: () => [pkShield, +pkGhost.toFixed(1), cheat.ghost], spill, setMap, begin, run, position, step, stops: () => world._stopList, wild: () => WILD, drg, NET, api, API,
     get runner() { return runner; }, PEOPLE, peds, cheerers, vehScenes, backs, get world() { return world; }, HALF, pv, openPrev, pvStart, glbScenes, needRid, RID, rigs, get bridges() { return T.BRIDGES; }, load: () => [asDone, asAll, bgDone, bgAll, bgOpen], planeKinds, polScenes, wearPolice, copCar, cam0: () => [camera.position.toArray().map((v) => +v.toFixed(1)), renderer.toneMappingExposure, scene.fog && scene.fog.far, scene.environmentIntensity], cam: (sx, lat, y, tx, tl, ty) => { frozen = true; const f = T.makeFrame(); T.frame(sx, f); camera.position.copy(f.pos).addScaledVector(f.right, lat); camera.position.y += y; T.frame(tx, f); const q = f.pos.clone().addScaledVector(f.right, tl); camera.lookAt(q.x, q.y + ty, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, paintPlayer, spill, get frozen() { return frozen; }, set frozen(v) { frozen = v; }, side: (o, dx, dy, dz) => { frozen = true; const q = o.root.position; camera.position.set(q.x, q.y, q.z).add(new THREE.Vector3(dx, dy, dz).applyQuaternion(o.root.quaternion)); camera.lookAt(q.x, q.y + 0.8, q.z); renderer.setRenderTarget(null); renderer.render(scene, camera); }, win: () => endRace('win'), get cere() { return cere; }, flagman, ghost, glb: () => [Object.keys(glbScenes), !!charScene, window.__glbErr || ""], envTest: () => { todT = 0; wxT = 0; }, worldTime: () => world.timeName, nc: () => NC, tourStops: () => (map.stops || []), dressCar, copCar, cows, movers, moverGeo: M.moverGeo, moverLogoGeo: M.moverLogoGeo, spawnCop, weather, applyPaint, advance: (sec, chase) => { run(sec, chase); draw(); },
   };
 }
@@ -3152,6 +3198,18 @@ if (DEBUG) {
 
 /* ================= touch layout: drag buttons, resize, tilt to steer ================= */
 let tiltSteer = 0;
+/* Swipe steering on phones: put a finger anywhere on the road and slide it sideways. How far the finger is from where it went down is how hard the bike turns;
+   lift the finger and the bike straightens. The arrow buttons keep working and both can be used together. */
+{ let sid = null, x0 = 0; const cv = renderer.domElement; cv.style.touchAction = 'none';
+  const end = (e) => { if (e.pointerId === sid) { sid = null; swipeSteer = 0; } };
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || sid !== null || (state !== 'play' && state !== 'countdown')) return; sid = e.pointerId; x0 = e.clientX; swipeSteer = 0; });
+  window.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; const dead = 8, full = Math.max(46, Math.min(innerWidth, innerHeight) * 0.13), dx = e.clientX - x0, a = Math.abs(dx);
+    swipeSteer = a < dead ? 0 : clamp((dx - Math.sign(dx) * dead) / full, -1, 1);
+    /* past full lock the anchor follows the finger, so sliding back the other way answers at once */
+    if (a > full + dead) x0 = e.clientX - Math.sign(dx) * (full + dead); }, { passive: true });
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  window.addEventListener('blur', () => { sid = null; swipeSteer = 0; });
+  if (TOUCH) setInterval(() => { if (state === 'play' && !save.swipeTip) { save.swipeTip = 1; persist(); banner('VUỐT TRÁI / PHẢI TRÊN MÀN HÌNH ĐỂ LÁI', 'good', 2.6); } }, 1500); }
 {
   const ids = ['tL', 'tR', 'tB', 'tN', 'tW', 'tK', 'tP'], T0 = save.touch = Object.assign({ scale: 0.85, pos: {}, tilt: false }, save.touch || {});
   if (!T0.v2) { T0.v2 = 1; if (T0.scale >= 1) T0.scale = 0.85; }

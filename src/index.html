@@ -80,6 +80,11 @@ body.touch #hp i{width:22px;height:7px}
 .ov{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + var(--st)) 20px calc(20px + var(--sb));text-align:center}
 #ovStart{background:linear-gradient(180deg,rgba(14,15,18,.80) 0%,rgba(14,15,18,.15) 38%,rgba(14,15,18,.2) 58%,rgba(14,15,18,.88) 100%);justify-content:space-between}
 #ovPause,#ovEnd{background:rgba(14,15,18,.74)}
+#endWallet{position:absolute;top:calc(12px + var(--st,0px));right:calc(12px + var(--sr,0px));display:flex;align-items:center;gap:8px;background:var(--asphalt);border-bottom:3px solid var(--line);border-radius:3px;padding:6px 12px;font-size:24px;font-weight:800} #endWallet.bump{animation:walb .18s ease-out} @keyframes walb{50%{transform:scale(1.14)}}
+#endStars{display:flex;gap:10px;justify-content:center;margin-bottom:-6px} #endStars[hidden]{display:none} #endStars svg{width:54px;height:54px;fill:#3a3c42;stroke:#18191c;stroke-width:1.2;stroke-linejoin:round;transform:scale(.8)} #endStars svg:nth-child(2){width:68px;height:68px;margin-top:-10px} #endStars svg.on{fill:var(--line);filter:drop-shadow(0 0 10px rgba(245,184,0,.75));transform:scale(1)} #endStars svg.pop{animation:starp .42s cubic-bezier(.2,1.6,.4,1)} @keyframes starp{0%{transform:scale(.2) rotate(-40deg)}60%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+#endProg{width:min(420px,88vw);font-weight:800;font-size:14px;letter-spacing:.06em;color:#e3e0d6;text-align:left} #endProg .bar{height:10px;margin-top:4px;background:#2a2c31;border-radius:5px;overflow:hidden} #endProg .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fbf60,#F5B800);border-radius:5px} #endProg.up #endProgT{color:var(--line)}
+.flyc{position:fixed;z-index:30;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#f5b800 55%,#b27a00);border:1.5px solid #7a5200;pointer-events:none;transition:transform .55s cubic-bezier(.5,-.3,.6,1),opacity .55s}
+@media(prefers-reduced-motion:reduce){#endStars svg.pop,#endWallet.bump{animation:none}}
 .logo{margin-top:2vh}
 .logo h1{margin:0;font-size:clamp(46px,13vw,92px);font-weight:800;line-height:.88;letter-spacing:.01em;text-shadow:0 4px 0 rgba(0,0,0,.55)}
 .logo h1 span{color:var(--line)}
@@ -114,7 +119,7 @@ body.touch #hp i{width:22px;height:7px}
 .coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe78a,#e0a41a 70%);border:2px solid #9b6b0c;flex:none}
 #mini{width:96px;height:96px;background:var(--asphalt);border-radius:3px}
 #wpn{position:absolute;right:calc(18px + var(--sr));bottom:calc(172px + var(--sb));background:var(--asphalt);border-bottom:3px solid var(--white);border-radius:3px;padding:4px 10px;font-size:14px;font-weight:700;letter-spacing:.06em}
-body.touch #wpn{display:none} body.touch #mini{width:74px;height:74px}
+body.touch #wpn{display:none} body.touch #mini{width:74px;height:74px} @media (orientation:landscape) and (max-height:400px){body.touch #mini{width:56px;height:56px}}
 #tK{right:calc(22px + var(--sr));bottom:calc(120px + var(--sb));width:72px;height:72px}
 #nitro{height:9px;margin:5px 14px 0;background:rgba(20,21,24,.8);border:1px solid rgba(255,255,255,.35);transform:skewX(-20deg);position:relative;opacity:.55}
 #nitro.ready{opacity:1} #nitro i{position:absolute;left:0;top:0;bottom:0;width:50%;background:linear-gradient(90deg,#0090e0,#00C2FF)}
@@ -218,8 +223,12 @@ body.touch #wpn{display:none} body.touch #mini{width:74px;height:74px}
 html[lang=ja] *,html[lang=lo] *{letter-spacing:0!important} html[lang=lo] button,html[lang=lo] .card,html[lang=lo] .tut p,html[lang=ja] button,html[lang=ja] .card{line-height:1.35} html[lang=ja] .go,html[lang=lo] .go{font-size:clamp(16px,2.6vw,22px)} html[lang=lo] #banner,html[lang=ja] #banner{font-size:clamp(18px,3.4vw,30px);line-height:1.35}
 #btnCam{display:none;pointer-events:auto;position:absolute;left:calc(50% + 74px);top:calc(12px + var(--st));width:44px;height:44px;border-radius:6px;border:2px solid #fff;background:rgba(24,25,28,.75);color:#fff;font:800 20px var(--f);z-index:7} body.touch #btnCam{display:block;left:calc(50% - 19px);top:calc(100px + var(--st));width:38px;height:38px;font-size:17px} #btnCam.on{background:#F5B700;color:#18191C}
 #btnSay{pointer-events:auto;touch-action:none;position:absolute;right:calc(214px + var(--sr));bottom:calc(22px + var(--sb));width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#ffe047,#ff8a00);color:#18191C;font:800 26px var(--f);box-shadow:0 0 18px #ffb020;cursor:pointer;z-index:7;animation:sayp 1s ease-in-out infinite} #btnSay[hidden]{display:none} #btnSay:after{content:'V';position:absolute;right:-6px;top:-8px;background:#18191C;color:#fff;font:800 13px var(--f);border-radius:4px;padding:1px 6px;border:1px solid #fff} body.touch #btnSay:after{display:none} #btnSay.on{animation:none;background:#18191C;color:#ffe047;font-size:22px} @keyframes sayp{50%{box-shadow:0 0 34px #ffd040}}
-#btnCap{pointer-events:auto;touch-action:none;position:absolute;right:calc(282px + var(--sr));bottom:calc(22px + var(--sb));width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#e6c8ff,#8a30ff);color:#fff;font:800 19px var(--f);box-shadow:0 0 18px #a060ff;cursor:pointer;z-index:7} #btnCap[hidden]{display:none} body.touch #btnCap{right:auto;left:calc(50% + 33px);bottom:calc(96px + var(--sb));width:50px;height:50px;font-size:16px}
-body.touch #btnSay{right:auto;left:calc(50% - 25px);bottom:calc(96px + var(--sb));width:50px;height:50px;font-size:21px}
+#btnCap{pointer-events:auto;touch-action:none;position:absolute;right:calc(282px + var(--sr));bottom:calc(22px + var(--sb));width:58px;height:58px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#e6c8ff,#8a30ff);color:#fff;font:800 19px var(--f);box-shadow:0 0 18px #a060ff;cursor:pointer;z-index:7} #btnCap[hidden]{display:none} 
+/* phones: the three item buttons sit in their own column on the right edge, above the kick button, clear of nitro, wheelie and brake */
+body.touch #btnDash,body.touch #btnSay,body.touch #btnCap{left:auto;right:calc(20px + var(--sr));width:48px;height:48px}
+body.touch #btnDash{bottom:calc(204px + var(--sb));font-size:16px} body.touch #btnSay{bottom:calc(260px + var(--sb));font-size:19px} body.touch #btnCap{bottom:calc(316px + var(--sb));font-size:15px}
+body.touch #btnSay:after{display:none}
+@media (orientation:landscape){body.touch #btnDash,body.touch #btnSay,body.touch #btnCap{right:auto;bottom:calc(108px + var(--sb))} body.touch #btnDash{left:calc(18px + var(--sl))} body.touch #btnSay{left:calc(74px + var(--sl))} body.touch #btnCap{left:calc(130px + var(--sl))}}
 #btnDash{pointer-events:auto;touch-action:none;position:absolute;left:calc(50% - 41px);bottom:calc(160px + var(--sb));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle,#8fe3ff,#1f6feb);color:#fff;font:800 19px var(--f);box-shadow:0 0 16px #39b6ff;z-index:7} #btnDash[hidden]{display:none} #btnDash.cd{opacity:.45;box-shadow:none}
 #sayFx{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at 50% 60%,rgba(255,200,40,0) 55%,rgba(255,170,20,.1) 85%,rgba(255,110,0,.22) 100%)} body.say #sayFx{opacity:1}
 #buildTag{position:fixed;right:6px;bottom:4px;z-index:21;font:600 10px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.45);pointer-events:none} body:not([data-state=menu]) #buildTag{display:none}
@@ -380,10 +389,13 @@ body:not(.touch) #optTouch,body:not(.touch) #optTouch2{display:none}
   <button class="go alt" id="btnQuit">VỀ GARA</button>
 </div>
 <div class="ov" id="ovEnd" hidden>
+  <div id="endWallet"><span class="coin"></span><b class="num" id="endWalletN">0</b></div>
+  <div id="endStars" hidden><svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.5 7L12 17.6 5.700 21.200l1.500-7L2 9.400l7-.800z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.5 7L12 17.6 5.700 21.200l1.500-7L2 9.400l7-.800z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.800 1.500 7L12 17.600 5.700 21.200l1.500-7L2 9.400l7-.800z"/></svg></div>
   <h2 class="ttl" id="endTitle">VỀ ĐÍCH!</h2>
   <p class="sub" id="endSub"></p>
   <div class="msn" id="endMsn"></div>
   <div class="stats four"><div><div class="lbl">HẠNG</div><b class="num" id="ePos">-</b></div><div><div class="lbl">HẠ GỤC</div><b class="num" id="eKo">0</b></div><div><div class="lbl">GIỜ</div><b class="num" id="eTime">0:00</b></div><div><div class="lbl">COIN</div><b class="num" id="eCoin">+0</b></div></div>
+  <div id="endProg"><span id="endProgT"></span><div class="bar"><i></i></div></div>
   <div class="grow btns"><button class="go" id="btnRetry">ĐUA LẠI</button><button class="go alt" id="btnMenu">ĐỔI MAP</button><button class="go alt" id="btnShop2">CỬA HÀNG</button></div>
 </div>
 <div id="load" role="status" aria-live="polite">
